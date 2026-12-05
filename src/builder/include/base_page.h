@@ -23,6 +23,17 @@
 class QLineEdit;
 class SharedData;
 
+// Which shared files a page is willing to pick up from another page.
+// A video chosen on Transcode should still show up on Cut, but a picture
+// chosen on Compress Picture must not be pushed onto Extract Audio.
+enum class SharedFileKind {
+    Any,
+    StillImage,
+    HasAudio,
+    HasVideo,
+    NotStillImage
+};
+
 class BasePage : public QWidget {
     Q_OBJECT
 
@@ -47,7 +58,8 @@ protected:
     // Derived classes should call this in OnPageActivated()
     void HandleSharedDataUpdate(QLineEdit *inputFileLineEdit,
                                 QLineEdit *outputFileLineEdit,
-                                const QString &defaultFormat = QString());
+                                const QString &defaultFormat = QString(),
+                                SharedFileKind accepted = SharedFileKind::Any);
 
     // Hook method called when input file changes (override in derived classes if needed)
     virtual void OnInputFileChanged(const QString &newPath);

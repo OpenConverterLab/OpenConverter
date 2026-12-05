@@ -44,7 +44,7 @@ RemuxPage::~RemuxPage() {
 void RemuxPage::OnPageActivated() {
     BasePage::OnPageActivated();
     HandleSharedDataUpdate(inputFileSelector->GetLineEdit(), outputFileSelector->GetLineEdit(),
-                           formatWidget->GetFormat());
+                           formatWidget->GetFormat(), SharedFileKind::NotStillImage);
 }
 
 void RemuxPage::OnInputFileChanged(const QString &newPath) {

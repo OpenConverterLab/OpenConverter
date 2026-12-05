@@ -42,7 +42,8 @@ AIProcessingPage::~AIProcessingPage() {
 void AIProcessingPage::OnPageActivated() {
     BasePage::OnPageActivated();
     HandleSharedDataUpdate(inputFileSelector->GetLineEdit(), outputFileSelector->GetLineEdit(),
-                           GetFileExtension(inputFileSelector->GetFilePath()));
+                           GetFileExtension(inputFileSelector->GetFilePath()),
+                           SharedFileKind::HasVideo);
 
     // Check if Python is installed for AI Processing
     // In Debug mode, skip installation dialog (assume developer has configured environment)
@@ -96,7 +97,8 @@ void AIProcessingPage::OnOutputPathUpdate() {
 void AIProcessingPage::OnPageDeactivated() {
     BasePage::OnPageDeactivated();
     HandleSharedDataUpdate(inputFileSelector->GetLineEdit(), outputFileSelector->GetLineEdit(),
-                           GetFileExtension(inputFileSelector->GetFilePath()));
+                           GetFileExtension(inputFileSelector->GetFilePath()),
+                           SharedFileKind::HasVideo);
 }
 
 void AIProcessingPage::SetupUI() {
