@@ -56,6 +56,11 @@ public:
     // windows.h #defines IsLoggingEnabled, so this name stays clear of that macro.
     static bool FileLoggingEnabled();
 
+    // While set, AV_LOG_ERROR lines and Logger::Log errors are appended to
+    // slot. The string must outlive the capture. One capture at a time.
+    static void PushErrorCapture(std::string* slot);
+    static void PopErrorCapture();
+
     Logger(const Logger&) = delete;
     Logger& operator=(const Logger&) = delete;
 
@@ -75,6 +80,8 @@ private:
 
     bool m_enabled = false;
     bool m_callbackInstalled = false;
+    bool m_callbackForCaptureOnly = false;
+    std::string* m_capture = nullptr;
     int m_savedLogLevel = AV_LOG_INFO;
     int m_printPrefix = 1;
     int m_lineLevel = AV_LOG_INFO;
@@ -84,6 +91,21 @@ private:
     std::string m_line;
     mutable std::mutex m_mutex;
     void (*m_originalCallback)(void*, int, const char*, va_list) = nullptr;
+};
+
+// Records FFmpeg and Logger errors for the lifetime of this object.
+class ErrorCapture {
+public:
+    explicit ErrorCapture(std::string& sink) : sink_(sink) {
+        Logger::PushErrorCapture(&sink_);
+    }
+    ~ErrorCapture() { Logger::PopErrorCapture(); }
+
+    ErrorCapture(const ErrorCapture&) = delete;
+    ErrorCapture& operator=(const ErrorCapture&) = delete;
+
+private:
+    std::string& sink_;
 };
 
 #endif // LOGGER_H

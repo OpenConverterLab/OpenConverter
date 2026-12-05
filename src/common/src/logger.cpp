@@ -107,11 +107,16 @@ void Logger::CloseFileUnlocked() {
     }
     m_logFile.clear();
     m_openPath.clear();
-    if (m_callbackInstalled) {
+    if (m_callbackInstalled && !m_capture) {
         av_log_set_level(m_savedLogLevel);
         av_log_set_callback(m_originalCallback ? m_originalCallback
                                                : &av_log_default_callback);
         m_callbackInstalled = false;
+        m_callbackForCaptureOnly = false;
+    } else if (m_callbackInstalled && m_capture) {
+        // File logging stopped, but a conversion is still collecting errors.
+        av_log_set_level(m_savedLogLevel);
+        m_callbackForCaptureOnly = true;
     }
 }
 
@@ -184,9 +189,10 @@ bool Logger::SetEnabled(bool enabled) {
                 // level so disabling logging puts the console back.
                 m_savedLogLevel = av_log_get_level();
                 av_log_set_callback(&Logger::AvLogCallback);
-                av_log_set_level(AV_LOG_DEBUG);
                 m_callbackInstalled = true;
             }
+            m_callbackForCaptureOnly = false;
+            av_log_set_level(AV_LOG_DEBUG);
             ok = true;
         }
     }
@@ -293,12 +299,47 @@ void Logger::Log(const std::string& msg, bool isError) {
         out << line << '\n';
     out.flush();
 
+    if (isError && logger.m_capture && logger.m_capture->size() < 4000) {
+        for (const std::string& line : lines) {
+            if (logger.m_capture->size() >= 4000)
+                break;
+            logger.m_capture->append(line);
+            logger.m_capture->push_back('\n');
+        }
+    }
+
     if (!logger.m_enabled || !logger.m_logFile.is_open())
         return;
 
     const int level = isError ? AV_LOG_ERROR : AV_LOG_INFO;
     for (const std::string& line : lines)
         logger.WriteLineLocked(level, line);
+}
+
+void Logger::PushErrorCapture(std::string* slot) {
+    Logger& logger = Instance();
+    std::lock_guard<std::mutex> lock(logger.m_mutex);
+    logger.m_capture = slot;
+    if (slot)
+        slot->clear();
+    if (!logger.m_callbackInstalled) {
+        logger.m_savedLogLevel = av_log_get_level();
+        av_log_set_callback(&Logger::AvLogCallback);
+        logger.m_callbackInstalled = true;
+        logger.m_callbackForCaptureOnly = true;
+    }
+}
+
+void Logger::PopErrorCapture() {
+    Logger& logger = Instance();
+    std::lock_guard<std::mutex> lock(logger.m_mutex);
+    logger.m_capture = nullptr;
+    if (logger.m_callbackForCaptureOnly && !logger.m_enabled) {
+        av_log_set_callback(logger.m_originalCallback ? logger.m_originalCallback
+                                                     : &av_log_default_callback);
+        logger.m_callbackInstalled = false;
+        logger.m_callbackForCaptureOnly = false;
+    }
 }
 
 void Logger::AvLogCallback(void* avcl, int level, const char* fmt, va_list vl) {
@@ -348,6 +389,36 @@ void Logger::AvLogCallback(void* avcl, int level, const char* fmt, va_list vl) {
                 if (prefixAtStart == 1)
                     logger.m_line.clear();
                 logger.AppendLocked(level, text);
+                if (logger.m_capture && level <= AV_LOG_ERROR &&
+                    logger.m_capture->size() < 4000) {
+                    logger.m_capture->append(text);
+                }
+            }
+        } else if (logger.m_capture && level <= AV_LOG_ERROR) {
+            // File logging is off. Still keep the error for the dialog.
+            int prefix = 1;
+            char stack[2048];
+            va_list copy;
+            va_copy(copy, vl);
+            const int needed = av_log_format_line2(
+                avcl, level, fmt, copy, stack, static_cast<int>(sizeof(stack)),
+                &prefix);
+            va_end(copy);
+            if (needed > 0 && logger.m_capture->size() < 4000) {
+                if (needed < static_cast<int>(sizeof(stack))) {
+                    logger.m_capture->append(stack);
+                } else {
+                    std::string heap(static_cast<size_t>(needed) + 1, '\0');
+                    prefix = 1;
+                    va_list copy2;
+                    va_copy(copy2, vl);
+                    const int wrote = av_log_format_line2(
+                        avcl, level, fmt, copy2, heap.data(), needed + 1,
+                        &prefix);
+                    va_end(copy2);
+                    if (wrote > 0)
+                        logger.m_capture->append(heap.c_str());
+                }
             }
         }
     }

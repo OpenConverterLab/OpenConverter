@@ -16,6 +16,7 @@
  */
 
 #include "common/include/encode_parameter.h"
+#include "common/include/logger.h"
 #include "common/include/process_parameter.h"
 #include "engine/include/converter.h"
 #include <cstring>
@@ -178,6 +179,7 @@ bool handleCLI(int argc, char *argv[]) {
     bool result;
     std::string inputFile;
     std::string outputFile;
+    std::string errorDetail;
     std::string transcoderType = "FFMPEG";
     std::string videoCodec;
     std::string audioCodec;
@@ -383,11 +385,16 @@ bool handleCLI(int argc, char *argv[]) {
     }
 
     // Perform conversion
-    result = converter.convert_format(inputFile, outputFile);
+    {
+        ErrorCapture capture(errorDetail);
+        result = converter.convert_format(inputFile, outputFile);
+    }
     if (result) {
         std::cout << "Conversion completed successfully\n";
     } else {
         std::cerr << "Conversion failed\n";
+        if (!errorDetail.empty())
+            std::cerr << errorDetail;
     }
 end:
     // Cleanup

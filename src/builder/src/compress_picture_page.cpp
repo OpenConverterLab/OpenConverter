@@ -21,6 +21,7 @@
 #include "../include/transcoder_helper.h"
 #include "../../common/include/encode_parameter.h"
 #include "../../common/include/process_parameter.h"
+#include "../../common/include/logger.h"
 #include "../../engine/include/converter.h"
 #include <QFileDialog>
 #include <QFileInfo>
@@ -238,7 +239,13 @@ void CompressPicturePage::OnConvertClicked() {
     convertButton->setEnabled(false);
     convertButton->setText(tr("Converting..."));
 
-    bool result = converter->convert_format(inputPath.toStdString(), outputPath.toStdString());
+    std::string errorDetail;
+    bool result = false;
+    {
+        ErrorCapture capture(errorDetail);
+        result = converter->convert_format(inputPath.toStdString(),
+                                           outputPath.toStdString());
+    }
 
     convertButton->setEnabled(true);
     convertButton->setText(tr("Convert"));
@@ -246,7 +253,13 @@ void CompressPicturePage::OnConvertClicked() {
     if (result) {
         QMessageBox::information(this, "Success", "Image compressed successfully!");
     } else {
-        QMessageBox::critical(this, "Error", "Failed to compress image.");
+        QString message = QStringLiteral("Failed to compress image.");
+        QString detail = QString::fromUtf8(errorDetail.c_str()).trimmed();
+        if (detail.size() > 1200)
+            detail = detail.right(1200).trimmed();
+        if (!detail.isEmpty())
+            message += QStringLiteral("\n\n") + detail;
+        QMessageBox::critical(this, "Error", message);
     }
 }
 
