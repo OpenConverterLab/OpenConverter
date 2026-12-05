@@ -131,7 +131,7 @@ void CompressPicturePage::SetupUI() {
     // Create batch mode helper
     batchModeHelper = new BatchModeHelper(
         inputFileSelector, batchOutputWidget, convertButton,
-        tr("Convert / Add to Queue"), tr("Add to Queue"), this
+        QT_TR_NOOP("Convert / Add to Queue"), QT_TR_NOOP("Add to Queue"), this
     );
     batchModeHelper->SetSingleOutputWidget(outputFileSelector);  // Hide output selector in batch mode
     batchModeHelper->SetEncodeParameterCreator([this]() {

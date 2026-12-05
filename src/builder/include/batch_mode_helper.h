@@ -67,15 +67,15 @@ public:
      * @param inputFileSelector Input file selector widget
      * @param batchOutputWidget Batch output widget
      * @param actionButton Action button (e.g., Transcode, Extract, etc.)
-     * @param singleModeText Button text for single file mode
-     * @param batchModeText Button text for batch mode
-     * @param parent Parent QObject
+     * @param singleModeText Source text for single file mode (QT_TR_NOOP)
+     * @param batchModeText Source text for batch mode (QT_TR_NOOP)
+     * @param parent Parent QObject. Translation uses this object's class context.
      */
     explicit BatchModeHelper(FileSelectorWidget *inputFileSelector,
                             BatchOutputWidget *batchOutputWidget,
                             QPushButton *actionButton,
-                            const QString &singleModeText,
-                            const QString &batchModeText,
+                            const char *singleModeText,
+                            const char *batchModeText,
                             QObject *parent = nullptr);
 
     /**
@@ -107,11 +107,13 @@ private slots:
     void OnBatchFilesSelected(const QStringList &files);
 
 private:
+    QString Translate(const char *source) const;
+
     FileSelectorWidget *inputFileSelector;
     BatchOutputWidget *batchOutputWidget;
     QPushButton *actionButton;
-    QString singleModeText;
-    QString batchModeText;
+    const char *singleModeText;
+    const char *batchModeText;
     QWidget *singleOutputWidget;  // Optional: widget to hide in batch mode
 
     std::function<EncodeParameter*()> encodeParameterCreator;

@@ -18,13 +18,14 @@
 #include "../include/batch_mode_helper.h"
 #include "../include/batch_queue.h"
 #include "../include/transcoder_helper.h"
+#include <QCoreApplication>
 #include <QMessageBox>
 
 BatchModeHelper::BatchModeHelper(FileSelectorWidget *inputFileSelector,
                                  BatchOutputWidget *batchOutputWidget,
                                  QPushButton *actionButton,
-                                 const QString &singleModeText,
-                                 const QString &batchModeText,
+                                 const char *singleModeText,
+                                 const char *batchModeText,
                                  QObject *parent)
     : QObject(parent),
       inputFileSelector(inputFileSelector),
@@ -106,10 +107,21 @@ bool BatchModeHelper::AddToQueue(const QString &outputFormat) {
     if (singleOutputWidget) {
         singleOutputWidget->setVisible(true);
     }
-    actionButton->setText(singleModeText);
+    actionButton->setText(Translate(singleModeText));
     actionButton->setEnabled(false);
 
     return true;
+}
+
+QString BatchModeHelper::Translate(const char *source) const {
+    if (!source) {
+        return QString();
+    }
+    const char *context = metaObject()->className();
+    if (parent()) {
+        context = parent()->metaObject()->className();
+    }
+    return QCoreApplication::translate(context, source);
 }
 
 void BatchModeHelper::OnBatchFilesSelected(const QStringList &files) {
@@ -119,7 +131,7 @@ void BatchModeHelper::OnBatchFilesSelected(const QStringList &files) {
         if (singleOutputWidget) {
             singleOutputWidget->setVisible(true);
         }
-        actionButton->setText(singleModeText);
+        actionButton->setText(Translate(singleModeText));
         actionButton->setEnabled(!inputFileSelector->GetFilePath().isEmpty());
     } else {
         // Batch mode enabled - hide single output widget, show batch output widget
@@ -127,7 +139,7 @@ void BatchModeHelper::OnBatchFilesSelected(const QStringList &files) {
             singleOutputWidget->setVisible(false);
         }
         batchOutputWidget->setVisible(true);
-        actionButton->setText(batchModeText);
+        actionButton->setText(Translate(batchModeText));
         actionButton->setEnabled(true);
     }
 }

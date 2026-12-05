@@ -193,9 +193,9 @@ void AIProcessingPage::SetupUI() {
     // Initialize converter runner
     converterRunner = new ConverterRunner(
         progressWidget->GetProgressBar(), progressWidget->GetProgressLabel(), processButton,
-        tr("Processing..."), tr("Process / Add to Queue"),
-        tr("Success"), tr("AI processing completed successfully!"),
-        tr("Error"), tr("Failed to process file."),
+        QT_TR_NOOP("Processing..."), QT_TR_NOOP("Process / Add to Queue"),
+        QT_TR_NOOP("Success"), QT_TR_NOOP("AI processing completed successfully!"),
+        QT_TR_NOOP("Error"), QT_TR_NOOP("Failed to process file."),
         this
     );
     connect(converterRunner, &ConverterRunner::ConversionFinished, this, &AIProcessingPage::OnProcessFinished);
@@ -203,7 +203,7 @@ void AIProcessingPage::SetupUI() {
     // Initialize batch mode helper
     batchModeHelper = new BatchModeHelper(
         inputFileSelector, batchOutputWidget, processButton,
-        tr("Process / Add to Queue"), tr("Add to Queue"), this
+        QT_TR_NOOP("Process / Add to Queue"), QT_TR_NOOP("Add to Queue"), this
     );
     batchModeHelper->SetSingleOutputWidget(outputFileSelector);
     batchModeHelper->SetEncodeParameterCreator([this]() {
