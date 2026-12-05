@@ -201,9 +201,9 @@ void TranscodePage::SetupUI() {
     // Create conversion runner
     converterRunner = new ConverterRunner(
         progressWidget->GetProgressBar(), progressWidget->GetProgressLabel(), transcodeButton,
-        tr("Transcoding..."), tr("Transcode / Add to Queue"),
-        tr("Success"), tr("File transcoded successfully!"),
-        tr("Error"), tr("Failed to transcode file."),
+        QT_TR_NOOP("Transcoding..."), QT_TR_NOOP("Transcode / Add to Queue"),
+        QT_TR_NOOP("Success"), QT_TR_NOOP("File transcoded successfully!"),
+        QT_TR_NOOP("Error"), QT_TR_NOOP("Failed to transcode file."),
         this
     );
     connect(converterRunner, &ConverterRunner::ConversionFinished, this, &TranscodePage::OnTranscodeFinished);
@@ -211,7 +211,7 @@ void TranscodePage::SetupUI() {
     // Create batch mode helper
     batchModeHelper = new BatchModeHelper(
         inputFileSelector, batchOutputWidget, transcodeButton,
-        tr("Transcode / Add to Queue"), tr("Add to Queue"), this
+        QT_TR_NOOP("Transcode / Add to Queue"), QT_TR_NOOP("Add to Queue"), this
     );
     batchModeHelper->SetSingleOutputWidget(outputFileSelector);  // Hide output selector in batch mode
     batchModeHelper->SetEncodeParameterCreator([this]() {

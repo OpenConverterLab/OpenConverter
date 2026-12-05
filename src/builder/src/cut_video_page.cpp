@@ -208,9 +208,9 @@ void CutVideoPage::SetupUI() {
     // Create conversion runner
     converterRunner = new ConverterRunner(
         progressWidget->GetProgressBar(), progressWidget->GetProgressLabel(), cutButton,
-        tr("Cutting..."), tr("Cut Video"),
-        tr("Success"), tr("Video cut successfully!"),
-        tr("Error"), tr("Failed to cut video."),
+        QT_TR_NOOP("Cutting..."), QT_TR_NOOP("Cut Video"),
+        QT_TR_NOOP("Success"), QT_TR_NOOP("Video cut successfully!"),
+        QT_TR_NOOP("Error"), QT_TR_NOOP("Failed to cut video."),
         this
     );
     connect(converterRunner, &ConverterRunner::ConversionFinished, this, &CutVideoPage::OnCutFinished);
