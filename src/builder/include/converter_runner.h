@@ -63,23 +63,24 @@ public:
      * @param progressBar Progress bar widget to show conversion progress
      * @param progressLabel Label to show time remaining
      * @param actionButton Button to trigger conversion (will be disabled during conversion)
-     * @param runningButtonText Text to show on button during conversion (e.g., "Converting...")
-     * @param idleButtonText Text to show on button when idle (e.g., "Convert")
-     * @param successTitle Title for success message box
-     * @param successMessage Message for success message box
-     * @param errorTitle Title for error message box
-     * @param errorMessage Message for error message box
-     * @param parent Parent QObject
+     * @param runningButtonText Source text for the button while conversion runs.
+     *        Pass QT_TR_NOOP("...") so it is translated when shown, not when constructed.
+     * @param idleButtonText Source text for the button when idle
+     * @param successTitle Source title for the success message box
+     * @param successMessage Source message for the success message box
+     * @param errorTitle Source title for the error message box
+     * @param errorMessage Source message for the error message box
+     * @param parent Parent QObject. Translation uses this object's class context.
      */
     explicit ConverterRunner(QProgressBar *progressBar,
                             QLabel *progressLabel,
                             QPushButton *actionButton,
-                            const QString &runningButtonText,
-                            const QString &idleButtonText,
-                            const QString &successTitle,
-                            const QString &successMessage,
-                            const QString &errorTitle,
-                            const QString &errorMessage,
+                            const char *runningButtonText,
+                            const char *idleButtonText,
+                            const char *successTitle,
+                            const char *successMessage,
+                            const char *errorTitle,
+                            const char *errorMessage,
                             QObject *parent = nullptr);
 
     ~ConverterRunner() override;
@@ -128,16 +129,19 @@ private:
     void SetButtonRunning();
     void SetButtonIdle();
     void ShowCompletionMessage(bool success);
+    // Source strings are translated here, in the parent page's context, so a
+    // language change after construction is still reflected when the run ends.
+    QString Translate(const char *source) const;
 
     QProgressBar *progressBar;
     QLabel *progressLabel;
     QPushButton *actionButton;
-    QString runningButtonText;
-    QString idleButtonText;
-    QString successTitle;
-    QString successMessage;
-    QString errorTitle;
-    QString errorMessage;
+    const char *runningButtonText;
+    const char *idleButtonText;
+    const char *successTitle;
+    const char *successMessage;
+    const char *errorTitle;
+    const char *errorMessage;
 
     std::function<bool()> customValidator;
     std::function<void(bool)> customCompletionHandler;

@@ -20,6 +20,7 @@
 #include "../../common/include/encode_parameter.h"
 #include "../../common/include/process_parameter.h"
 #include "../../engine/include/converter.h"
+#include <QCoreApplication>
 #include <QMessageBox>
 #include <QMetaObject>
 #include <QThread>
@@ -30,12 +31,12 @@
 ConverterRunner::ConverterRunner(QProgressBar *progressBar,
                                  QLabel *progressLabel,
                                  QPushButton *actionButton,
-                                 const QString &runningButtonText,
-                                 const QString &idleButtonText,
-                                 const QString &successTitle,
-                                 const QString &successMessage,
-                                 const QString &errorTitle,
-                                 const QString &errorMessage,
+                                 const char *runningButtonText,
+                                 const char *idleButtonText,
+                                 const char *successTitle,
+                                 const char *successMessage,
+                                 const char *errorTitle,
+                                 const char *errorMessage,
                                  QObject *parent)
     : QObject(parent),
       progressBar(progressBar),
@@ -193,17 +194,30 @@ void ConverterRunner::HideProgressUI() {
     }
 }
 
+QString ConverterRunner::Translate(const char *source) const {
+    if (!source) {
+        return QString();
+    }
+    // The literals are written in the page that owns this runner, so the
+    // translations live in that page's context, not ConverterRunner's.
+    const char *context = metaObject()->className();
+    if (parent()) {
+        context = parent()->metaObject()->className();
+    }
+    return QCoreApplication::translate(context, source);
+}
+
 void ConverterRunner::SetButtonRunning() {
     if (actionButton) {
         actionButton->setEnabled(false);
-        actionButton->setText(runningButtonText);
+        actionButton->setText(Translate(runningButtonText));
     }
 }
 
 void ConverterRunner::SetButtonIdle() {
     if (actionButton) {
         actionButton->setEnabled(true);
-        actionButton->setText(idleButtonText);
+        actionButton->setText(Translate(idleButtonText));
     }
 }
 
@@ -214,8 +228,10 @@ void ConverterRunner::ShowCompletionMessage(bool success) {
     }
 
     if (success) {
-        QMessageBox::information(parentWidget, successTitle, successMessage);
+        QMessageBox::information(parentWidget, Translate(successTitle),
+                                 Translate(successMessage));
     } else {
-        QMessageBox::critical(parentWidget, errorTitle, errorMessage);
+        QMessageBox::critical(parentWidget, Translate(errorTitle),
+                              Translate(errorMessage));
     }
 }

@@ -119,9 +119,9 @@ void ExtractAudioPage::SetupUI() {
     // Create conversion runner
     converterRunner = new ConverterRunner(
         progressWidget->GetProgressBar(), progressWidget->GetProgressLabel(), extractButton,
-        tr("Extracting..."), tr("Extract Audio / Add to Queue"),
-        tr("Success"), tr("Audio extracted successfully!"),
-        tr("Error"), tr("Failed to extract audio."),
+        QT_TR_NOOP("Extracting..."), QT_TR_NOOP("Extract Audio / Add to Queue"),
+        QT_TR_NOOP("Success"), QT_TR_NOOP("Audio extracted successfully!"),
+        QT_TR_NOOP("Error"), QT_TR_NOOP("Failed to extract audio."),
         this
     );
     connect(converterRunner, &ConverterRunner::ConversionFinished, this, &ExtractAudioPage::OnExtractFinished);
@@ -129,7 +129,7 @@ void ExtractAudioPage::SetupUI() {
     // Create batch mode helper
     batchModeHelper = new BatchModeHelper(
         inputFileSelector, batchOutputWidget, extractButton,
-        tr("Extract Audio / Add to Queue"), tr("Add to Queue"), this
+        QT_TR_NOOP("Extract Audio / Add to Queue"), QT_TR_NOOP("Add to Queue"), this
     );
     batchModeHelper->SetSingleOutputWidget(outputFileSelector);  // Hide output selector in batch mode
     batchModeHelper->SetEncodeParameterCreator([this]() {

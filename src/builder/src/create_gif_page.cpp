@@ -119,9 +119,9 @@ void CreateGifPage::SetupUI() {
     // Create conversion runner
     converterRunner = new ConverterRunner(
         progressWidget->GetProgressBar(), progressWidget->GetProgressLabel(), convertButton,
-        tr("Creating GIF..."), tr("Create GIF / Add to Queue"),
-        tr("Success"), tr("GIF created successfully!"),
-        tr("Error"), tr("Failed to create GIF."),
+        QT_TR_NOOP("Creating GIF..."), QT_TR_NOOP("Create GIF / Add to Queue"),
+        QT_TR_NOOP("Success"), QT_TR_NOOP("GIF created successfully!"),
+        QT_TR_NOOP("Error"), QT_TR_NOOP("Failed to create GIF."),
         this
     );
     connect(converterRunner, &ConverterRunner::ConversionFinished, this, &CreateGifPage::OnConvertFinished);
@@ -129,7 +129,7 @@ void CreateGifPage::SetupUI() {
     // Create batch mode helper
     batchModeHelper = new BatchModeHelper(
         inputFileSelector, batchOutputWidget, convertButton,
-        tr("Create GIF / Add to Queue"), tr("Add to Queue"), this
+        QT_TR_NOOP("Create GIF / Add to Queue"), QT_TR_NOOP("Add to Queue"), this
     );
     batchModeHelper->SetSingleOutputWidget(outputFileSelector);  // Hide output selector in batch mode
     batchModeHelper->SetEncodeParameterCreator([this]() {

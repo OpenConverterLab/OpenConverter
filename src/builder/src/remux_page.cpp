@@ -142,9 +142,9 @@ void RemuxPage::SetupUI() {
     // Create conversion runner
     converterRunner = new ConverterRunner(
         progressWidget->GetProgressBar(), progressWidget->GetProgressLabel(), remuxButton,
-        tr("Remuxing..."), tr("Remux"),
-        tr("Success"), tr("File remuxed successfully!"),
-        tr("Error"), tr("Failed to remux file."),
+        QT_TR_NOOP("Remuxing..."), QT_TR_NOOP("Remux"),
+        QT_TR_NOOP("Success"), QT_TR_NOOP("File remuxed successfully!"),
+        QT_TR_NOOP("Error"), QT_TR_NOOP("Failed to remux file."),
         this
     );
     connect(converterRunner, &ConverterRunner::ConversionFinished, this, &RemuxPage::OnRemuxFinished);
