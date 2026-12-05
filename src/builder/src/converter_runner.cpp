@@ -86,8 +86,10 @@ bool ConverterRunner::RunConversion(const QString &inputPath,
     // Run conversion in a separate thread
     QThread *thread = QThread::create([this, inputPath, outputPath, encodeParam, processParam, transcoderName]() {
         bool success = false;
+        std::string errorDetail;
 
         try {
+            ErrorCapture capture(errorDetail);
             // unique_ptr so a throw cannot leak the converter. An exception
             // leaving this thread would terminate the process.
             auto converter =
@@ -104,13 +106,21 @@ bool ConverterRunner::RunConversion(const QString &inputPath,
             Logger::Log(std::string("Conversion aborted by exception: ") +
                             (what ? what : "std::exception"),
                         true);
+            if (errorDetail.empty())
+                errorDetail = what ? what : "std::exception";
         } catch (...) {
             success = false;
             Logger::Log("Conversion aborted by an unknown exception.", true);
+            if (errorDetail.empty())
+                errorDetail = "Unknown exception";
         }
 
+        QString detail = QString::fromUtf8(errorDetail.c_str()).trimmed();
+        if (detail.size() > 1200)
+            detail = detail.right(1200).trimmed();
+
         // Emit signal to notify completion (will be handled on main thread)
-        QMetaObject::invokeMethod(this, [this, success]() {
+        QMetaObject::invokeMethod(this, [this, success, detail]() {
             HideProgressUI();
             SetButtonIdle();
 
@@ -120,7 +130,7 @@ bool ConverterRunner::RunConversion(const QString &inputPath,
             }
 
             // Show completion message
-            ShowCompletionMessage(success);
+            ShowCompletionMessage(success, detail);
 
             // Emit signal
             emit ConversionFinished(success);
@@ -207,7 +217,7 @@ void ConverterRunner::SetButtonIdle() {
     }
 }
 
-void ConverterRunner::ShowCompletionMessage(bool success) {
+void ConverterRunner::ShowCompletionMessage(bool success, const QString &detail) {
     QWidget *parentWidget = qobject_cast<QWidget *>(parent());
     if (!parentWidget) {
         return;
@@ -216,6 +226,9 @@ void ConverterRunner::ShowCompletionMessage(bool success) {
     if (success) {
         QMessageBox::information(parentWidget, successTitle, successMessage);
     } else {
-        QMessageBox::critical(parentWidget, errorTitle, errorMessage);
+        QString message = errorMessage;
+        if (!detail.isEmpty())
+            message += QStringLiteral("\n\n") + detail;
+        QMessageBox::critical(parentWidget, errorTitle, message);
     }
 }

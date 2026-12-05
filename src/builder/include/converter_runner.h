@@ -127,7 +127,7 @@ private:
     void HideProgressUI();
     void SetButtonRunning();
     void SetButtonIdle();
-    void ShowCompletionMessage(bool success);
+    void ShowCompletionMessage(bool success, const QString &detail);
 
     QProgressBar *progressBar;
     QLabel *progressLabel;
