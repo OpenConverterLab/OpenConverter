@@ -198,12 +198,13 @@ void RemuxPage::OnRemuxClicked() {
     QString inputPath = inputFileSelector->GetFilePath();
     QString outputPath = outputFileSelector->GetFilePath();
 
-    // For remuxing, we don't set any codec parameters (copy all streams)
+    // Copy the streams. Leaving the codec names empty re-encodes instead,
+    // and that re-encode wrote MP4 files that ffplay opened but VLC and the
+    // Windows player did not.
     EncodeParameter *encodeParam = new EncodeParameter();
+    encodeParam->set_video_codec_name("copy");
+    encodeParam->set_audio_codec_name("copy");
     ProcessParameter *processParam = new ProcessParameter();
-
-    // Empty codec names mean copy streams without re-encoding
-    // This is the standard way to perform remuxing
 
     // Get current transcoder from main window
     QString transcoderName = TranscoderHelper::GetCurrentTranscoderName(this);
