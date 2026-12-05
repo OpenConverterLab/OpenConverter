@@ -49,7 +49,7 @@ QString CompressPicturePage::GetPageTitle() const {
 void CompressPicturePage::OnPageActivated() {
     BasePage::OnPageActivated();
     HandleSharedDataUpdate(inputFileSelector->GetLineEdit(), outputFileSelector->GetLineEdit(),
-                           formatWidget->GetFormat());
+                           formatWidget->GetFormat(), SharedFileKind::StillImage);
 }
 
 void CompressPicturePage::OnOutputPathUpdate() {
