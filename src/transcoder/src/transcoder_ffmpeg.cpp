@@ -253,9 +253,6 @@ bool TranscoderFFmpeg::transcode(std::string input_path,
                                  std::string output_path) {
     bool flag = false;
     int ret = -1;
-    // image2 is AVFMT_NOFILE. Declared up here so the error-path goto can
-    // see it: a goto may not jump over a later initialization.
-    bool output_nofile = false;
     // deal with arguments
 
     // Initialize member variables
@@ -382,19 +379,9 @@ bool TranscoderFFmpeg::transcode(std::string input_path,
     if ((ret = init_filters_wrapper()) < 0)
         goto end;
 
-    // image2 (jpg, png, bmp, tiff, ...) is AVFMT_NOFILE: the muxer opens the
-    // file itself and closes it after writing. Opening pb here used to leave
-    // that handle alive, because both our cleanup and avformat_free_context
-    // skip AVFMT_NOFILE, so the compressed image stayed locked.
-    output_nofile = encoder->fmtCtx->oformat->flags & AVFMT_NOFILE;
-    if (output_nofile) {
-        if (encoder->fmtCtx->priv_data &&
-            av_opt_find(encoder->fmtCtx->priv_data, "update", NULL, 0, 0)) {
-            // A single still has no %d sequence pattern. update=1 writes that
-            // one path and closes it.
-            av_opt_set(encoder->fmtCtx->priv_data, "update", "1", 0);
-        }
-    } else {
+    // Same as fftools: open pb only when the muxer does not own the file.
+    // image2 is AVFMT_NOFILE and closes the image inside write_packet.
+    if (!(encoder->fmtCtx->oformat->flags & AVFMT_NOFILE)) {
         ret = avio_open2(&encoder->fmtCtx->pb, encoder->filename,
                          AVIO_FLAG_WRITE, NULL, NULL);
         if (ret < 0) {
