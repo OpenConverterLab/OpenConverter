@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -52,6 +53,19 @@ std::string escape_windows_path(const std::string &path) {
         pos += 2;
     }
     return escaped;
+}
+
+static bool output_wants_faststart(const std::string &path) {
+    const std::string::size_type dot = path.find_last_of('.');
+    if (dot == std::string::npos || dot + 1 >= path.size()) {
+        return false;
+    }
+    std::string ext = path.substr(dot + 1);
+    for (char &c : ext) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    return ext == "mp4" || ext == "m4v" || ext == "m4a" || ext == "mov" ||
+           ext == "3gp" || ext == "3g2";
 }
 
 bool TranscoderFFTool::prepared_opt() {
@@ -176,6 +190,12 @@ bool TranscoderFFTool::transcode(std::string input_path,
         if (audio_bit_rate > 0) {
             cmd << " -b:a " << audio_bit_rate; // Set audio bitrate if specified
         }
+    }
+
+    // moov atom at the front. Without it the Windows player will not open
+    // an otherwise valid MP4.
+    if (output_wants_faststart(output_path)) {
+        cmd << " -movflags +faststart";
     }
 
     // Output file path
