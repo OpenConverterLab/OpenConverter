@@ -68,7 +68,7 @@ private slots:
     void OnClearAllClicked();
     void OnCloseClicked();
 
-    void OnConversionFinished(bool success);
+    void OnConversionFinished(bool success, const QString &errorDetail);
     void ProcessNextItem();
 
     // ProcessObserver interface

@@ -31,7 +31,10 @@ public:
     ~Converter();
 
     bool set_transcoder(std::string transcoderName);
-    bool convert_format(const std::string &src, const std::string &dst);
+    // On failure, error receives the FFmpeg log and any exception text.
+    // error may be null. This call does not throw.
+    bool convert_format(const std::string &src, const std::string &dst,
+                        std::string *error = nullptr);
 
 private:
     Transcoder *transcoder = NULL;

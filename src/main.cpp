@@ -178,6 +178,7 @@ bool handleCLI(int argc, char *argv[]) {
     bool result;
     std::string inputFile;
     std::string outputFile;
+    std::string errorDetail;
     std::string transcoderType = "FFMPEG";
     std::string videoCodec;
     std::string audioCodec;
@@ -382,12 +383,14 @@ bool handleCLI(int argc, char *argv[]) {
         goto end;
     }
 
-    // Perform conversion
-    result = converter.convert_format(inputFile, outputFile);
+    // Perform conversion. convert_format collects the FFmpeg error itself.
+    result = converter.convert_format(inputFile, outputFile, &errorDetail);
     if (result) {
         std::cout << "Conversion completed successfully\n";
     } else {
         std::cerr << "Conversion failed\n";
+        if (!errorDetail.empty())
+            std::cerr << errorDetail;
     }
 end:
     // Cleanup

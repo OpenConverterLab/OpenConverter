@@ -238,7 +238,10 @@ void CompressPicturePage::OnConvertClicked() {
     convertButton->setEnabled(false);
     convertButton->setText(tr("Converting..."));
 
-    bool result = converter->convert_format(inputPath.toStdString(), outputPath.toStdString());
+    std::string errorDetail;
+    const bool result = converter->convert_format(inputPath.toStdString(),
+                                                  outputPath.toStdString(),
+                                                  &errorDetail);
 
     convertButton->setEnabled(true);
     convertButton->setText(tr("Convert"));
@@ -246,7 +249,11 @@ void CompressPicturePage::OnConvertClicked() {
     if (result) {
         QMessageBox::information(this, "Success", "Image compressed successfully!");
     } else {
-        QMessageBox::critical(this, "Error", "Failed to compress image.");
+        QString message = QStringLiteral("Failed to compress image.");
+        const QString detail = QString::fromUtf8(errorDetail.c_str());
+        if (!detail.isEmpty())
+            message += QStringLiteral("\n\n") + detail;
+        QMessageBox::critical(this, "Error", message);
     }
 }
 
