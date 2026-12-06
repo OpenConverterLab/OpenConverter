@@ -270,8 +270,10 @@ jobs:
 
     - name: Install FFmpeg and Qt via Homebrew
       run: |
-        # Install FFmpeg 5 with x264, x265 support (pre-built from Homebrew)
-        brew install ffmpeg@5 qt@5 python@3.9
+        # Install FFmpeg 5 with x264, x265 support (pre-built from Homebrew).
+        # Homebrew disabled python@3.9 on 2026-10-15. The BMF step uses the
+        # standalone CPython 3.9 downloaded below.
+        brew install ffmpeg@5 qt@5
 
         # Set FFmpeg path
         export FFMPEG_ROOT_PATH=$(brew --prefix ffmpeg@5)
@@ -342,9 +344,11 @@ jobs:
         if [ ! -d "$(pwd)/bmf/output/" ]; then
           # export LIBRARY_PATH=$(pwd)/opt/binutils/lib:$LIBRARY_PATH
           # export CMAKE_PREFIX_PATH=$(pwd)/opt/binutils:$CMAKE_PREFIX_PATH
-          brew link --force python@3.9
+          # Standalone CPython from the previous step. Homebrew no longer ships python@3.9.
+          PYTHON_FRAMEWORK="$HOME/Library/Application Support/OpenConverter/Python.framework"
+          export PATH="$PYTHON_FRAMEWORK/bin:$PATH"
           export BMF_PYTHON_VERSION="3.9"
-          pip install --only-binary :all: 'setuptools==69.5.1'
+          python3.9 -m pip install --only-binary :all: 'setuptools==69.5.1'
           (cd bmf && git checkout oc && git submodule update --init --recursive && ./build_osx.sh)
         else
           echo "BMF is already installed, skipping build."
