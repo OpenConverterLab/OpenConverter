@@ -1,5 +1,7 @@
 # OpenConverter
 
+[English](README.md) · [简体中文](README.zh-CN.md)
+
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=OpenConverterLab_OpenConverter&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=OpenConverterLab_OpenConverter)
 
 ## 📢  项目介绍
