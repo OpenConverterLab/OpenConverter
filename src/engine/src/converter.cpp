@@ -19,6 +19,8 @@
 
 #include "../../common/include/logger.h"
 
+#include <exception>
+
 #if defined(ENABLE_BMF)
     #include "../../transcoder/include/transcoder_bmf.h"
 #endif
@@ -89,16 +91,57 @@ bool Converter::set_transcoder(std::string transcoderName) {
     return true;
 }
 
-bool Converter::convert_format(const std::string &src, const std::string &dst) {
-    if (!transcoder) {
-        Logger::Log("Conversion requested with no transcoder.", true);
-        return false;
+namespace {
+
+void KeepFailureText(std::string &text) {
+    const auto start = text.find_first_not_of(" \t\r\n");
+    if (start == std::string::npos) {
+        text.clear();
+        return;
     }
-    if (src.empty() || dst.empty()) {
-        Logger::Log("Conversion requested with an empty path.", true);
-        return false;
+    const auto end = text.find_last_not_of(" \t\r\n");
+    text = text.substr(start, end - start + 1);
+    constexpr std::string::size_type kMax = 1200;
+    if (text.size() > kMax)
+        text.erase(0, text.size() - kMax);
+}
+
+} // namespace
+
+bool Converter::convert_format(const std::string &src, const std::string &dst,
+                               std::string *error) {
+    std::string captured;
+    bool success = false;
+    try {
+        // One capture for every caller: pages, the batch queue, and the CLI.
+        ErrorCapture capture(captured);
+        if (!transcoder) {
+            Logger::Log("Conversion requested with no transcoder.", true);
+        } else if (src.empty() || dst.empty()) {
+            Logger::Log("Conversion requested with an empty path.", true);
+        } else {
+            success = transcoder->transcode(src, dst);
+        }
+    } catch (const std::exception &ex) {
+        success = false;
+        const char *what = ex.what();
+        Logger::Log(std::string("Conversion aborted by exception: ") +
+                        (what ? what : "std::exception"),
+                    true);
+        if (captured.empty())
+            captured = what ? what : "std::exception";
+    } catch (...) {
+        success = false;
+        Logger::Log("Conversion aborted by an unknown exception.", true);
+        if (captured.empty())
+            captured = "Unknown exception";
     }
-    return transcoder->transcode(src, dst);
+
+    if (!success && error) {
+        KeepFailureText(captured);
+        *error = std::move(captured);
+    }
+    return success;
 }
 
 Converter::~Converter() {

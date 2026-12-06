@@ -17,7 +17,6 @@
 
 #include "../include/batch_queue_dialog.h"
 #include "../../engine/include/converter.h"
-#include "../../common/include/logger.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -26,7 +25,6 @@
 #include <QDebug>
 #include <QThread>
 #include <QMetaObject>
-#include <exception>
 #include <string>
 
 BatchQueueDialog::BatchQueueDialog(QWidget *parent)
@@ -381,34 +379,26 @@ void BatchQueueDialog::ProcessNextItem() {
 
     QThread *thread = QThread::create([this, inputPath, outputPath, encodeParam, processParam, transcoderName]() {
         bool success = false;
+        std::string errorDetail;
 
-        try {
-            Converter converter(processParam, encodeParam);
-            if (!converter.set_transcoder(transcoderName.toStdString())) {
-                success = false;
-            } else {
-                success = converter.convert_format(inputPath.toStdString(),
-                                                   outputPath.toStdString());
-            }
-        } catch (const std::exception &ex) {
+        Converter converter(processParam, encodeParam);
+        if (!converter.set_transcoder(transcoderName.toStdString())) {
             success = false;
-            const char *what = ex.what();
-            Logger::Log(std::string("Batch conversion aborted by exception: ") +
-                            (what ? what : "std::exception"),
-                        true);
-        } catch (...) {
-            success = false;
-            Logger::Log("Batch conversion aborted by an unknown exception.",
-                        true);
+        } else {
+            success = converter.convert_format(inputPath.toStdString(),
+                                               outputPath.toStdString(),
+                                               &errorDetail);
         }
+
+        const QString detail = QString::fromUtf8(errorDetail.c_str());
 
         // Remove observer and clean up
         processParam->remove_observer(this);
         delete processParam;
 
         // Notify on main thread
-        QMetaObject::invokeMethod(this, [this, success]() {
-            OnConversionFinished(success);
+        QMetaObject::invokeMethod(this, [this, success, detail]() {
+            OnConversionFinished(success, detail);
         }, Qt::QueuedConnection);
     });
 
@@ -416,7 +406,7 @@ void BatchQueueDialog::ProcessNextItem() {
     thread->start();
 }
 
-void BatchQueueDialog::OnConversionFinished(bool success) {
+void BatchQueueDialog::OnConversionFinished(bool success, const QString &errorDetail) {
     if (currentItemIndex >= 0) {
         BatchItem *item = batchQueue->GetItem(currentItemIndex);
         if (item) {
@@ -425,7 +415,8 @@ void BatchQueueDialog::OnConversionFinished(bool success) {
                 item->MarkAsFinished();
                 batchQueue->NotifyItemStatusChanged(currentItemIndex, BatchItemStatus::Finished);
             } else {
-                item->MarkAsFailed("Conversion failed");
+                item->MarkAsFailed(errorDetail.isEmpty() ? QStringLiteral("Conversion failed")
+                                                         : errorDetail);
                 batchQueue->NotifyItemStatusChanged(currentItemIndex, BatchItemStatus::Failed);
             }
         }

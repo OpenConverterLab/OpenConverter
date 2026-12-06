@@ -128,7 +128,7 @@ private:
     void HideProgressUI();
     void SetButtonRunning();
     void SetButtonIdle();
-    void ShowCompletionMessage(bool success);
+    void ShowCompletionMessage(bool success, const QString &detail);
     // Source strings are translated here, in the parent page's context, so a
     // language change after construction is still reflected when the run ends.
     QString Translate(const char *source) const;

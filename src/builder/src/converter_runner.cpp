@@ -16,7 +16,6 @@
  */
 
 #include "../include/converter_runner.h"
-#include "../../common/include/logger.h"
 #include "../../common/include/encode_parameter.h"
 #include "../../common/include/process_parameter.h"
 #include "../../engine/include/converter.h"
@@ -24,7 +23,6 @@
 #include <QMessageBox>
 #include <QMetaObject>
 #include <QThread>
-#include <exception>
 #include <memory>
 #include <string>
 
@@ -87,31 +85,23 @@ bool ConverterRunner::RunConversion(const QString &inputPath,
     // Run conversion in a separate thread
     QThread *thread = QThread::create([this, inputPath, outputPath, encodeParam, processParam, transcoderName]() {
         bool success = false;
+        std::string errorDetail;
 
-        try {
-            // unique_ptr so a throw cannot leak the converter. An exception
-            // leaving this thread would terminate the process.
-            auto converter =
-                std::make_unique<Converter>(processParam, encodeParam);
-            if (!converter->set_transcoder(transcoderName.toStdString())) {
-                success = false;
-            } else {
-                success = converter->convert_format(inputPath.toStdString(),
-                                                    outputPath.toStdString());
-            }
-        } catch (const std::exception &ex) {
+        // convert_format owns the FFmpeg capture and the only catch.
+        auto converter =
+            std::make_unique<Converter>(processParam, encodeParam);
+        if (!converter->set_transcoder(transcoderName.toStdString())) {
             success = false;
-            const char *what = ex.what();
-            Logger::Log(std::string("Conversion aborted by exception: ") +
-                            (what ? what : "std::exception"),
-                        true);
-        } catch (...) {
-            success = false;
-            Logger::Log("Conversion aborted by an unknown exception.", true);
+        } else {
+            success = converter->convert_format(inputPath.toStdString(),
+                                                outputPath.toStdString(),
+                                                &errorDetail);
         }
 
+        const QString detail = QString::fromUtf8(errorDetail.c_str());
+
         // Emit signal to notify completion (will be handled on main thread)
-        QMetaObject::invokeMethod(this, [this, success]() {
+        QMetaObject::invokeMethod(this, [this, success, detail]() {
             HideProgressUI();
             SetButtonIdle();
 
@@ -121,7 +111,7 @@ bool ConverterRunner::RunConversion(const QString &inputPath,
             }
 
             // Show completion message
-            ShowCompletionMessage(success);
+            ShowCompletionMessage(success, detail);
 
             // Emit signal
             emit ConversionFinished(success);
@@ -221,7 +211,7 @@ void ConverterRunner::SetButtonIdle() {
     }
 }
 
-void ConverterRunner::ShowCompletionMessage(bool success) {
+void ConverterRunner::ShowCompletionMessage(bool success, const QString &detail) {
     QWidget *parentWidget = qobject_cast<QWidget *>(parent());
     if (!parentWidget) {
         return;
@@ -231,7 +221,9 @@ void ConverterRunner::ShowCompletionMessage(bool success) {
         QMessageBox::information(parentWidget, Translate(successTitle),
                                  Translate(successMessage));
     } else {
-        QMessageBox::critical(parentWidget, Translate(errorTitle),
-                              Translate(errorMessage));
+        QString message = Translate(errorMessage);
+        if (!detail.isEmpty())
+            message += QStringLiteral("\n\n") + detail;
+        QMessageBox::critical(parentWidget, Translate(errorTitle), message);
     }
 }
