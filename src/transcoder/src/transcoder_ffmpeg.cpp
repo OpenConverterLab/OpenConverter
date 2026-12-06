@@ -379,12 +379,15 @@ bool TranscoderFFmpeg::transcode(std::string input_path,
     if ((ret = init_filters_wrapper()) < 0)
         goto end;
 
-    // binding
-    ret = avio_open2(&encoder->fmtCtx->pb, encoder->filename, AVIO_FLAG_WRITE,
-                     NULL, NULL);
-    if (ret < 0) {
-        print_error("Failed to open output file", ret);
-        goto end;
+    // Same as fftools: open pb only when the muxer does not own the file.
+    // image2 is AVFMT_NOFILE and closes the image inside write_packet.
+    if (!(encoder->fmtCtx->oformat->flags & AVFMT_NOFILE)) {
+        ret = avio_open2(&encoder->fmtCtx->pb, encoder->filename,
+                         AVIO_FLAG_WRITE, NULL, NULL);
+        if (ret < 0) {
+            print_error("Failed to open output file", ret);
+            goto end;
+        }
     }
     /* Write the stream header, if any. */
     if ((ret = avformat_write_header(encoder->fmtCtx, NULL)) < 0) {
