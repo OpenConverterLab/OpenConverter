@@ -40,7 +40,7 @@ TranscodePage::~TranscodePage() {
 void TranscodePage::OnPageActivated() {
     BasePage::OnPageActivated();
     HandleSharedDataUpdate(inputFileSelector->GetLineEdit(), outputFileSelector->GetLineEdit(),
-                           formatComboBox->currentText());
+                           formatComboBox->currentText(), SharedFileKind::NotStillImage);
 }
 
 void TranscodePage::OnInputFileChanged(const QString &newPath) {

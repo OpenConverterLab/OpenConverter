@@ -40,7 +40,7 @@ ExtractAudioPage::~ExtractAudioPage() {
 void ExtractAudioPage::OnPageActivated() {
     BasePage::OnPageActivated();
     HandleSharedDataUpdate(inputFileSelector->GetLineEdit(), outputFileSelector->GetLineEdit(),
-                           formatWidget->GetFormat());
+                           formatWidget->GetFormat(), SharedFileKind::HasAudio);
 }
 
 void ExtractAudioPage::OnOutputPathUpdate() {

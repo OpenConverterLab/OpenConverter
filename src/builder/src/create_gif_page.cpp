@@ -41,7 +41,8 @@ QString CreateGifPage::GetPageTitle() const {
 
 void CreateGifPage::OnPageActivated() {
     BasePage::OnPageActivated();
-    HandleSharedDataUpdate(inputFileSelector->GetLineEdit(), outputFileSelector->GetLineEdit(), "gif");
+    HandleSharedDataUpdate(inputFileSelector->GetLineEdit(), outputFileSelector->GetLineEdit(),
+                           "gif", SharedFileKind::HasVideo);
 }
 
 void CreateGifPage::OnOutputPathUpdate() {

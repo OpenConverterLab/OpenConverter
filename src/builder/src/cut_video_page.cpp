@@ -47,7 +47,8 @@ CutVideoPage::~CutVideoPage() {
 
 void CutVideoPage::OnPageActivated() {
     BasePage::OnPageActivated();
-    HandleSharedDataUpdate(inputFileSelector->GetLineEdit(), outputFileSelector->GetLineEdit(), "mp4");
+    HandleSharedDataUpdate(inputFileSelector->GetLineEdit(), outputFileSelector->GetLineEdit(),
+                           "mp4", SharedFileKind::HasVideo);
 }
 
 void CutVideoPage::OnInputFileChanged(const QString &newPath) {
