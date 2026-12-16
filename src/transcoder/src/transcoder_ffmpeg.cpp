@@ -17,9 +17,11 @@
 
 #include "../include/transcoder_ffmpeg.h"
 extern "C" {
+#include <libavutil/dict.h>
 #include <libavutil/pixdesc.h>
 }
 #include <chrono>
+#include <cstring>
 
 /* Receive pointers from converter */
 TranscoderFFmpeg::TranscoderFFmpeg(ProcessParameter *process_parameter,
@@ -205,7 +207,7 @@ end:
 
 int TranscoderFFmpeg::init_filters_wrapper()
 {
-    int i, ret = -1;
+    int i, ret = 0;
     AVCodecContext *dec_ctx = NULL;
     filters_ctx = reinterpret_cast<FilteringContext *>(av_malloc_array(decoder->fmtCtx->nb_streams, sizeof(*filters_ctx)));
     if (!filters_ctx)
@@ -215,14 +217,20 @@ int TranscoderFFmpeg::init_filters_wrapper()
         filters_ctx[i].buffersrc_ctx  = NULL;
         filters_ctx[i].buffersink_ctx = NULL;
         filters_ctx[i].filter_graph   = NULL;
-        if (!(decoder->fmtCtx->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO ||
-            decoder->fmtCtx->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO))
+        const AVMediaType stream_type =
+            decoder->fmtCtx->streams[i]->codecpar->codec_type;
+        if (stream_type != AVMEDIA_TYPE_AUDIO && stream_type != AVMEDIA_TYPE_VIDEO)
+            continue;
+        // Stream copy does not decode, so it has no filter graph.
+        if (stream_type == AVMEDIA_TYPE_VIDEO && copy_video)
+            continue;
+        if (stream_type == AVMEDIA_TYPE_AUDIO && copy_audio)
             continue;
 
         // Reset filter_str for each stream to avoid mixing video/audio filters
         std::string filter_str = "";
 
-        if (decoder->fmtCtx->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
+        if (stream_type == AVMEDIA_TYPE_VIDEO) {
             std::string pixel_format = encode_parameter->get_pixel_format();
             uint16_t width = encode_parameter->get_width();
             uint16_t height = encode_parameter->get_height();
@@ -253,6 +261,8 @@ bool TranscoderFFmpeg::transcode(std::string input_path,
                                  std::string output_path) {
     bool flag = false;
     int ret = -1;
+    // Declared here so goto end does not jump over the initialization.
+    AVDictionary *mux_opts = NULL;
     // deal with arguments
 
     // Initialize member variables
@@ -342,37 +352,27 @@ bool TranscoderFFmpeg::transcode(std::string input_path,
     if ((ret = prepare_decoder()) < 0)
         goto end;
 
-    for (int i = 0; i < decoder->fmtCtx->nb_streams; i++) {
-        if (decoder->fmtCtx->streams[i]->codecpar->codec_type ==
-            AVMEDIA_TYPE_VIDEO) {
-            // skip video streams
-            if (encoder->fmtCtx->oformat->video_codec == AV_CODEC_ID_NONE) {
-                continue;
-            }
-            if (!copy_video) {
-                if ((ret = prepare_encoder_video()) < 0)
-                    goto end;
-            } else {
-                ret = prepare_copy(encoder->fmtCtx, &encoder->videoStream,
-                                   decoder->videoStream->codecpar);
-                if (ret < 0)
-                    goto end;
-            }
-        } else if (decoder->fmtCtx->streams[i]->codecpar->codec_type ==
-                   AVMEDIA_TYPE_AUDIO) {
-            // skip audio streams
-            if (encoder->fmtCtx->oformat->audio_codec == AV_CODEC_ID_NONE) {
-                continue;
-            }
-            if (!copy_audio) {
-                if ((ret = prepare_encoder_audio()) < 0)
-                    goto end;
-            } else {
-                ret = prepare_copy(encoder->fmtCtx, &encoder->audioStream,
-                                   decoder->audioStream->codecpar);
-                if (ret < 0)
-                    goto end;
-            }
+    // One output stream per media type. Repeating this for every input
+    // stream left empty tracks in the file, which VLC and the Windows player
+    // refuse even though ffplay skips them.
+    if (decoder->videoIdx >= 0 &&
+        encoder->fmtCtx->oformat->video_codec != AV_CODEC_ID_NONE) {
+        if (!copy_video) {
+            if ((ret = prepare_encoder_video()) < 0)
+                goto end;
+        } else if ((ret = prepare_copy(encoder->fmtCtx, &encoder->videoStream,
+                                       decoder->videoStream)) < 0) {
+            goto end;
+        }
+    }
+    if (decoder->audioIdx >= 0 &&
+        encoder->fmtCtx->oformat->audio_codec != AV_CODEC_ID_NONE) {
+        if (!copy_audio) {
+            if ((ret = prepare_encoder_audio()) < 0)
+                goto end;
+        } else if ((ret = prepare_copy(encoder->fmtCtx, &encoder->audioStream,
+                                       decoder->audioStream)) < 0) {
+            goto end;
         }
     }
 
@@ -386,8 +386,17 @@ bool TranscoderFFmpeg::transcode(std::string input_path,
         print_error("Failed to open output file", ret);
         goto end;
     }
-    /* Write the stream header, if any. */
-    if ((ret = avformat_write_header(encoder->fmtCtx, NULL)) < 0) {
+    /* Write the stream header, if any. faststart puts the moov atom first so
+       Windows Media Player can open the file without reading it all. */
+    if (encoder->fmtCtx->oformat->name &&
+        (strcmp(encoder->fmtCtx->oformat->name, "mp4") == 0 ||
+         strcmp(encoder->fmtCtx->oformat->name, "mov") == 0 ||
+         strcmp(encoder->fmtCtx->oformat->name, "ipod") == 0 ||
+         strcmp(encoder->fmtCtx->oformat->name, "3gp") == 0 ||
+         strcmp(encoder->fmtCtx->oformat->name, "3g2") == 0)) {
+        av_dict_set(&mux_opts, "movflags", "+faststart", 0);
+    }
+    if ((ret = avformat_write_header(encoder->fmtCtx, &mux_opts)) < 0) {
         print_error("Failed to write header", ret);
         goto end;
     }
@@ -424,7 +433,9 @@ bool TranscoderFFmpeg::transcode(std::string input_path,
         }
 
         if (decoder->pkt->stream_index == decoder->videoIdx) {
-            if (encoder->fmtCtx->oformat->video_codec == AV_CODEC_ID_NONE) {
+            if (encoder->fmtCtx->oformat->video_codec == AV_CODEC_ID_NONE ||
+                (copy_video && !encoder->videoStream)) {
+                av_packet_unref(decoder->pkt);
                 continue;
             }
 
@@ -461,7 +472,9 @@ bool TranscoderFFmpeg::transcode(std::string input_path,
                 }
             }
         } else if (decoder->pkt->stream_index == decoder->audioIdx) {
-            if (encoder->fmtCtx->oformat->audio_codec == AV_CODEC_ID_NONE) {
+            if (encoder->fmtCtx->oformat->audio_codec == AV_CODEC_ID_NONE ||
+                (copy_audio && !encoder->audioStream)) {
+                av_packet_unref(decoder->pkt);
                 continue;
             }
 
@@ -498,6 +511,8 @@ bool TranscoderFFmpeg::transcode(std::string input_path,
                     goto end;
                 }
             }
+        } else {
+            av_packet_unref(decoder->pkt);
         }
     }
     if (!copy_video && encoder->videoStream) {
@@ -526,6 +541,7 @@ bool TranscoderFFmpeg::transcode(std::string input_path,
     flag = true;
 // free memory
 end:
+    av_dict_free(&mux_opts);
     if (filters_ctx) {
         for (int i = 0; i < (decoder ? decoder->fmtCtx->nb_streams : 0); i++) {
             avfilter_graph_free(&filters_ctx[i].filter_graph);
@@ -786,21 +802,39 @@ int TranscoderFFmpeg::prepare_decoder() {
     int ret = -1;
 
     for (int i = 0; i < decoder->fmtCtx->nb_streams; i++) {
-        if (decoder->fmtCtx->streams[i]->codecpar->codec_type ==
-            AVMEDIA_TYPE_VIDEO) {
-            decoder->videoStream = decoder->fmtCtx->streams[i];
-            decoder->videoIdx = i;
-        } else if (decoder->fmtCtx->streams[i]->codecpar->codec_type ==
-                   AVMEDIA_TYPE_AUDIO) {
-            decoder->audioStream = decoder->fmtCtx->streams[i];
-            decoder->audioIdx = i;
+        AVStream *stream = decoder->fmtCtx->streams[i];
+        if (stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
+            // The first real picture, not a later cover or the last track.
+            if (decoder->videoIdx == OC_INVALID_STREAM_IDX &&
+                !(stream->disposition & AV_DISPOSITION_ATTACHED_PIC)) {
+                decoder->videoStream = stream;
+                decoder->videoIdx = i;
+            }
+        } else if (stream->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
+            if (decoder->audioIdx == OC_INVALID_STREAM_IDX) {
+                decoder->audioStream = stream;
+                decoder->audioIdx = i;
+            }
+        }
+    }
+    if (decoder->videoIdx == OC_INVALID_STREAM_IDX) {
+        for (int i = 0; i < decoder->fmtCtx->nb_streams; i++) {
+            AVStream *stream = decoder->fmtCtx->streams[i];
+            if (stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
+                decoder->videoStream = stream;
+                decoder->videoIdx = i;
+                break;
+            }
         }
     }
 
     // find the decoder
     // decoder->videoCodec = avcodec_find_encoder_by_name(codec);
     // find the decoder by ID
-    if (decoder->videoIdx != OC_INVALID_STREAM_IDX) {
+    // Copy mode does not need a decoder. Requiring one made remux fail for
+    // codecs this build cannot decode, and ffplay would still have played a
+    // plain stream copy.
+    if (!copy_video && decoder->videoIdx != OC_INVALID_STREAM_IDX) {
         decoder->videoCodec =
             avcodec_find_decoder(decoder->videoStream->codecpar->codec_id);
         if (!decoder->videoCodec) {
@@ -824,7 +858,7 @@ int TranscoderFFmpeg::prepare_decoder() {
         }
     }
 
-    if (decoder->audioIdx != OC_INVALID_STREAM_IDX) {
+    if (!copy_audio && decoder->audioIdx != OC_INVALID_STREAM_IDX) {
         decoder->audioCodec =
             avcodec_find_decoder(decoder->audioStream->codecpar->codec_id);
         if (!decoder->audioCodec) {
@@ -1036,25 +1070,32 @@ end:
 }
 
 int TranscoderFFmpeg::prepare_copy(AVFormatContext *avCtx, AVStream **stream,
-                                   AVCodecParameters *codecParam) {
+                                   AVStream *inStream) {
+    if (!inStream || !inStream->codecpar) {
+        return AVERROR(EINVAL);
+    }
+
     *stream = avformat_new_stream(avCtx, NULL);
     if (!*stream) {
         av_log(NULL, AV_LOG_ERROR, "Failed to allocate stream\n");
         return AVERROR(ENOMEM);
     }
 
-    int ret = avcodec_parameters_copy((*stream)->codecpar, codecParam);
+    int ret = avcodec_parameters_copy((*stream)->codecpar, inStream->codecpar);
     if (ret < 0) {
         av_log(NULL, AV_LOG_ERROR, "Failed to copy codec parameters\n");
         return ret;
     }
 
-    // the "mp4a" tag in MP4 is incompatible with MKV.
-    // so set the codec_tag of the audio stream to 0 to avoid compatibility
-    // issues. we will improve this method in the future.
-    if (codecParam->codec_type == AVMEDIA_TYPE_AUDIO) {
-        (*stream)->codecpar->codec_tag = 0;
+    // The source tag belongs to the source container. "mp4a" from an MP4 is
+    // illegal in Matroska, and a Matroska HEVC tag is illegal in MP4. Zero
+    // lets the destination muxer write a tag its players accept.
+    (*stream)->codecpar->codec_tag = 0;
+    if (inStream->time_base.num > 0 && inStream->time_base.den > 0) {
+        (*stream)->time_base = inStream->time_base;
     }
+    (*stream)->avg_frame_rate = inStream->avg_frame_rate;
+    (*stream)->r_frame_rate = inStream->r_frame_rate;
     return 0;
 }
 

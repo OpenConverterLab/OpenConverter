@@ -72,7 +72,7 @@ public:
     int prepare_encoder_audio();
 
     int prepare_copy(AVFormatContext *avCtx, AVStream **stream,
-                     AVCodecParameters *codecParam);
+                     AVStream *inStream);
 
     int remux(AVPacket *pkt, AVFormatContext *avCtx, AVStream *inStream,
               AVStream *outStream);
