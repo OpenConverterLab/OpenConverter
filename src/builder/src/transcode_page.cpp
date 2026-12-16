@@ -30,7 +30,103 @@
 #include <QHBoxLayout>
 #include <QMessageBox>
 
-TranscodePage::TranscodePage(QWidget *parent) : BasePage(parent), converterRunner(nullptr) {
+extern "C" {
+#include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
+}
+
+namespace {
+
+bool IsStillImageCodec(AVCodecID id) {
+    switch (id) {
+    case AV_CODEC_ID_MJPEG:
+    case AV_CODEC_ID_MJPEGB:
+    case AV_CODEC_ID_PNG:
+    case AV_CODEC_ID_BMP:
+    case AV_CODEC_ID_TIFF:
+    case AV_CODEC_ID_WEBP:
+    case AV_CODEC_ID_GIF:
+    case AV_CODEC_ID_JPEG2000:
+    case AV_CODEC_ID_LJPEG:
+    case AV_CODEC_ID_JPEGLS:
+    case AV_CODEC_ID_TARGA:
+    case AV_CODEC_ID_PPM:
+    case AV_CODEC_ID_PAM:
+        return true;
+    default:
+        return false;
+    }
+}
+
+struct InputKind {
+    bool ok;
+    bool hasVideo;
+    bool hasAudio;
+    bool stillImage;
+};
+
+InputKind ProbeInputKind(const QString &path) {
+    InputKind kind = {false, false, false, false};
+    if (path.isEmpty()) {
+        return kind;
+    }
+
+    AVFormatContext *ctx = nullptr;
+    const std::string utf8 = path.toStdString();
+    if (avformat_open_input(&ctx, utf8.c_str(), nullptr, nullptr) < 0) {
+        return kind;
+    }
+    if (avformat_find_stream_info(ctx, nullptr) < 0) {
+        avformat_close_input(&ctx);
+        return kind;
+    }
+
+    kind.ok = true;
+    AVCodecID videoId = AV_CODEC_ID_NONE;
+    int64_t videoFrames = 0;
+    for (unsigned int i = 0; i < ctx->nb_streams; ++i) {
+        AVStream *stream = ctx->streams[i];
+        const AVMediaType type = stream->codecpar->codec_type;
+        if (type == AVMEDIA_TYPE_AUDIO) {
+            kind.hasAudio = true;
+        } else if (type == AVMEDIA_TYPE_VIDEO &&
+                   !(stream->disposition & AV_DISPOSITION_ATTACHED_PIC) &&
+                   !kind.hasVideo) {
+            kind.hasVideo = true;
+            videoId = stream->codecpar->codec_id;
+            videoFrames = stream->nb_frames;
+        }
+    }
+    if (!kind.hasVideo) {
+        for (unsigned int i = 0; i < ctx->nb_streams; ++i) {
+            AVStream *stream = ctx->streams[i];
+            if (stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
+                kind.hasVideo = true;
+                videoId = stream->codecpar->codec_id;
+                videoFrames = stream->nb_frames;
+                break;
+            }
+        }
+    }
+
+    // A single JPEG/PNG has an image codec, no audio, and no real duration.
+    // An animated GIF has the same codec but more than one frame.
+    if (kind.hasVideo && IsStillImageCodec(videoId) && !kind.hasAudio) {
+        const bool manyFrames = videoFrames > 1;
+        const bool longDuration = ctx->duration != AV_NOPTS_VALUE &&
+                                  ctx->duration > AV_TIME_BASE / 2;
+        kind.stillImage = !manyFrames && !longDuration;
+    }
+
+    avformat_close_input(&ctx);
+    return kind;
+}
+
+} // namespace
+
+TranscodePage::TranscodePage(QWidget *parent)
+    : BasePage(parent), converterRunner(nullptr), inputHasVideo(true),
+      inputHasAudio(true), inputStillImage(false) {
     SetupUI();
 }
 
@@ -44,14 +140,7 @@ void TranscodePage::OnPageActivated() {
 }
 
 void TranscodePage::OnInputFileChanged(const QString &newPath) {
-    // Set default format to same as input file
-    QString ext = GetFileExtension(newPath);
-    if (!ext.isEmpty()) {
-        int index = formatComboBox->findText(ext);
-        if (index >= 0) {
-            formatComboBox->setCurrentIndex(index);
-        }
-    }
+    ApplyInputFormats(newPath);
 }
 
 void TranscodePage::OnOutputPathUpdate() {
@@ -228,15 +317,7 @@ void TranscodePage::OnInputFileSelected(const QString &filePath) {
         mainWindow->GetSharedData()->SetInputFilePath(filePath);
     }
 
-    // Set default format to same as input file
-    QString ext = GetFileExtension(filePath);
-    if (!ext.isEmpty()) {
-        int index = formatComboBox->findText(ext);
-        if (index >= 0) {
-            formatComboBox->setCurrentIndex(index);
-        }
-    }
-
+    ApplyInputFormats(filePath);
     UpdateOutputPath();
 }
 
@@ -308,53 +389,117 @@ QString TranscodePage::GetFileExtension(const QString &filePath) {
 EncodeParameter* TranscodePage::CreateEncodeParameter() {
     EncodeParameter *encodeParam = new EncodeParameter();
 
-    // Video codec
-    QString videoCodec = videoCodecComboBox->currentText();
-    if (videoCodec != "auto") {
-        encodeParam->set_video_codec_name(videoCodec.toStdString());
+    if (inputHasVideo) {
+        // A still image must use the encoder implied by jpg/png/... Setting
+        // libx264 here produces a file players cannot open.
+        QString videoCodec = videoCodecComboBox->currentText();
+        if (!inputStillImage && videoCodec != "auto") {
+            encodeParam->set_video_codec_name(videoCodec.toStdString());
+        }
+
+        int videoBitrate = videoBitrateWidget->GetBitrate();
+        if (!inputStillImage && videoBitrate > 0) {
+            encodeParam->set_video_bit_rate(videoBitrate * 1000);
+        }
+
+        int width = resolutionWidget->GetWidth();
+        int height = resolutionWidget->GetHeight();
+        if (width > 0) {
+            encodeParam->set_width(width);
+        }
+        if (height > 0) {
+            encodeParam->set_height(height);
+        }
+
+        QString pixFmt = pixelFormatWidget->GetPixelFormat();
+        if (!pixFmt.isEmpty()) {
+            encodeParam->set_pixel_format(pixFmt.toStdString());
+        }
     }
 
-    // Video bitrate
-    int videoBitrate = videoBitrateWidget->GetBitrate();
-    if (videoBitrate > 0) {
-        encodeParam->set_video_bit_rate(videoBitrate * 1000);
+    if (inputHasAudio && !inputStillImage) {
+        QString audioCodec = audioCodecComboBox->currentText();
+        if (audioCodec != "auto") {
+            encodeParam->set_audio_codec_name(audioCodec.toStdString());
+        }
+
+        int audioBitrate = audioBitrateWidget->GetBitrate();
+        if (audioBitrate > 0) {
+            encodeParam->set_audio_bit_rate(audioBitrate * 1000);
+        }
     }
 
-    // Resolution
-    int width = resolutionWidget->GetWidth();
-    int height = resolutionWidget->GetHeight();
-    if (width > 0) {
-        encodeParam->set_width(width);
-    }
-    if (height > 0) {
-        encodeParam->set_height(height);
-    }
-
-    // Pixel format
-    QString pixFmt = pixelFormatWidget->GetPixelFormat();
-    if (!pixFmt.isEmpty()) {
-        encodeParam->set_pixel_format(pixFmt.toStdString());
-    }
-
-    // Audio codec
-    QString audioCodec = audioCodecComboBox->currentText();
-    if (audioCodec != "auto") {
-        encodeParam->set_audio_codec_name(audioCodec.toStdString());
-    }
-
-    // Audio bitrate
-    int audioBitrate = audioBitrateWidget->GetBitrate();
-    if (audioBitrate > 0) {
-        encodeParam->set_audio_bit_rate(audioBitrate * 1000);
-    }
-
-    // Preset
-    QString preset = presetComboBox->currentText();
-    if (!preset.isEmpty()) {
-        encodeParam->set_preset(preset.toStdString());
+    if (inputHasVideo && !inputStillImage) {
+        QString preset = presetComboBox->currentText();
+        if (!preset.isEmpty()) {
+            encodeParam->set_preset(preset.toStdString());
+        }
     }
 
     return encodeParam;
+}
+
+void TranscodePage::ApplyInputFormats(const QString &filePath) {
+    const InputKind kind = ProbeInputKind(filePath);
+    // An unreadable file keeps the full list so the page is still usable.
+    inputHasVideo = !kind.ok || kind.hasVideo;
+    inputHasAudio = !kind.ok || kind.hasAudio;
+    inputStillImage = kind.ok && kind.stillImage;
+
+    QStringList formats;
+    if (!kind.ok) {
+        formats << "mp4" << "mkv" << "avi" << "mov" << "flv" << "webm" << "ts"
+                << "jpg" << "png";
+    } else if (kind.stillImage) {
+        formats << "jpg" << "png" << "bmp" << "webp" << "tiff" << "gif";
+    } else if (!kind.hasVideo && kind.hasAudio) {
+        // Audio cannot become a picture, and AVI/FLV need a video stream.
+        formats << "mp3" << "aac" << "wav" << "flac" << "ogg" << "m4a"
+                << "mp4" << "mkv" << "mov" << "webm";
+    } else {
+        formats << "mp4" << "mkv" << "avi" << "mov" << "flv" << "webm" << "ts"
+                << "jpg" << "png";
+    }
+
+    const QString previous = formatComboBox->currentText();
+    formatComboBox->blockSignals(true);
+    formatComboBox->clear();
+    formatComboBox->addItems(formats);
+
+    int index = formatComboBox->findText(previous);
+    if (index < 0) {
+        QString ext = GetFileExtension(filePath);
+        if (ext == "jpeg") {
+            ext = "jpg";
+        } else if (ext == "tif") {
+            ext = "tiff";
+        }
+        index = formatComboBox->findText(ext);
+    }
+    formatComboBox->setCurrentIndex(index >= 0 ? index : 0);
+    formatComboBox->blockSignals(false);
+
+    QStringList patterns;
+    for (const QString &fmt : formats) {
+        patterns << "*." + fmt;
+    }
+    if (formats.contains("jpg")) {
+        patterns << "*.jpeg";
+    }
+    outputFileSelector->SetFileFilter(
+        tr("Media Files (%1);;All Files (*.*)").arg(patterns.join(' ')));
+
+    const bool movingVideo = inputHasVideo && !inputStillImage;
+    videoGroupBox->setEnabled(inputHasVideo);
+    videoCodecComboBox->setEnabled(movingVideo);
+    presetGroupBox->setEnabled(movingVideo);
+    audioGroupBox->setEnabled(inputHasAudio && !inputStillImage);
+
+    if (inputStillImage && videoCodecComboBox->currentText() != "auto") {
+        videoCodecComboBox->blockSignals(true);
+        videoCodecComboBox->setCurrentText("auto");
+        videoCodecComboBox->blockSignals(false);
+    }
 }
 
 void TranscodePage::RetranslateUi() {

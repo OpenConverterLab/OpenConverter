@@ -67,6 +67,7 @@ signals:
 private:
     void SetupUI();
     void UpdateOutputPath();
+    void ApplyInputFormats(const QString &filePath);
     QString GetFileExtension(const QString &filePath);
     EncodeParameter* CreateEncodeParameter();
 
@@ -115,6 +116,11 @@ private:
 
     // Batch mode helper
     BatchModeHelper *batchModeHelper;
+
+    // What the current input can actually be converted to.
+    bool inputHasVideo;
+    bool inputHasAudio;
+    bool inputStillImage;
 };
 
 #endif // TRANSCODE_PAGE_H
