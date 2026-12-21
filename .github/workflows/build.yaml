@@ -502,6 +502,38 @@ jobs:
           name: OpenConverter_win64
           path: OpenConverter_win64
 
+      - name: Verify Windows executable metadata
+        shell: powershell
+        run: |
+          $cmake = Get-Content "src\CMakeLists.txt" -Raw
+          if ($cmake -notmatch 'project\(\s*OpenConverter\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)') {
+            throw "Cannot read the OpenConverter version from src\CMakeLists.txt."
+          }
+          $expectedVersion = $Matches[1]
+          $info = (Get-Item "OpenConverter_win64\OpenConverter.exe").VersionInfo
+          if ($info.ProductName -ne "OpenConverter" -or
+              $info.ProductVersion -ne $expectedVersion -or
+              $info.FileVersion -ne $expectedVersion) {
+            throw "Expected OpenConverter $expectedVersion, got '$($info.ProductName)' product '$($info.ProductVersion)' file '$($info.FileVersion)'"
+          }
+
+      - name: Build Windows installers
+        shell: powershell
+        run: |
+          & .\packaging\windows\make-installers.ps1 -PayloadDir "OpenConverter_win64" -OutputDir "OpenConverter_win64_installers"
+
+      - name: Upload Windows EXE installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenConverter_win64_Setup
+          path: OpenConverter_win64_installers/OpenConverter_win64_Setup.exe
+
+      - name: Upload Windows MSI installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenConverter_win64_msi
+          path: OpenConverter_win64_installers/OpenConverter_win64.msi
+
       # - name: Setup tmate session
       #   if: ${{ failure() }}
       #   uses: mxschmitt/action-tmate@v3
@@ -568,14 +600,22 @@ jobs:
             cd ..
           fi
 
+          if [ -f "OpenConverter_win64_Setup/OpenConverter_win64_Setup.exe" ]; then
+            cp OpenConverter_win64_Setup/OpenConverter_win64_Setup.exe ../OpenConverter_win64_Setup.exe
+          fi
+          if [ -f "OpenConverter_win64_msi/OpenConverter_win64.msi" ]; then
+            cp OpenConverter_win64_msi/OpenConverter_win64.msi ../OpenConverter_win64.msi
+          fi
+
           cd ..
           echo "Release packages:"
-          ls -la *.tar.gz *.dmg *.zip *.layer 2>/dev/null || echo "Some packages may be missing"
+          ls -la *.tar.gz *.dmg *.zip *.layer *.exe *.msi 2>/dev/null || echo "Some packages may be missing"
 
           # Build dynamic file list for upload (only files that actually exist)
           FILES=""
           for f in OpenConverter_Linux_x86_64.tar.gz OpenConverter_Linux_aarch64.tar.gz \
-                   OpenConverter_macOS_aarch64.dmg OpenConverter_win64.zip; do
+                   OpenConverter_macOS_aarch64.dmg OpenConverter_win64.zip \
+                   OpenConverter_win64_Setup.exe OpenConverter_win64.msi; do
             if [ -f "$f" ]; then
               FILES="${FILES}${f}"$'\n'
             fi
