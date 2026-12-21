@@ -10,7 +10,10 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # Add MSVC-specific compiler flags
 if(MSVC)
-    add_compile_options(/Zc:__cplusplus /permissive-)
+    add_compile_options(
+        $<$<COMPILE_LANGUAGE:CXX>:/Zc:__cplusplus>
+        $<$<COMPILE_LANGUAGE:CXX>:/permissive->
+    )
 endif()
 
 option(ENABLE_GUI "enable GUI" ON)
@@ -261,6 +264,12 @@ if(BMF_TRANSCODER)
     )
 endif()
 
+if(WIN32)
+    file(TO_CMAKE_PATH "${CMAKE_SOURCE_DIR}/resources/OpenConverter.ico" OPENCONVERTER_WIN_ICON_PATH)
+    set(WIN32_RC_FILE "${CMAKE_CURRENT_BINARY_DIR}/OpenConverter.rc")
+    configure_file("${CMAKE_SOURCE_DIR}/resources/OpenConverter.rc.in" "${WIN32_RC_FILE}" @ONLY)
+endif()
+
 # Handle GUI mode
 if(ENABLE_GUI)
     add_definitions(-DENABLE_GUI)
@@ -361,6 +370,9 @@ if(ENABLE_GUI)
     list(APPEND RESOURCE_FILES
         ${CMAKE_SOURCE_DIR}/resources/lang.qrc
     )
+    if(WIN32)
+        list(APPEND RESOURCE_FILES ${WIN32_RC_FILE})
+    endif()
 
     # Add GUI-specific include directories
     include_directories(
@@ -490,9 +502,11 @@ if(ENABLE_GUI)
     )
 else()
     # Non-GUI mode
-    add_executable(OpenConverter
-        ${CMAKE_SOURCE_DIR}/main.cpp
-    )
+    if(WIN32)
+        add_executable(OpenConverter ${CMAKE_SOURCE_DIR}/main.cpp ${WIN32_RC_FILE})
+    else()
+        add_executable(OpenConverter ${CMAKE_SOURCE_DIR}/main.cpp)
+    endif()
     target_link_libraries(OpenConverter PRIVATE OpenConverterCore)
 
     install(TARGETS OpenConverter

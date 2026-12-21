@@ -25,6 +25,16 @@ This project is developed using the [Qt framework](./doc/Qt.md), the FFmpeg libr
 
 For FFmpeg development tutorials, refer to [Learn FFmpeg the Hard Way](https://github.com/TSGU-OSC/Learn_FFmpeg_the_Hard_Way).
 
+## Windows x64 downloads
+
+Choose one package from [GitHub Releases](https://github.com/OpenConverterLab/OpenConverter/releases).
+
+- Run `OpenConverter_win64_Setup.exe` for guided installation.
+- Use `OpenConverter_win64.msi` for Windows Installer or managed deployment.
+- Extract `OpenConverter_win64.zip` and run `OpenConverter.exe` for portable use.
+
+The EXE and MSI installers share an installation directory. Uninstall the existing copy before switching formats.
+
 ## 🌟 Feature Details
 
 After running OpenConverter, you can see and use the following features:

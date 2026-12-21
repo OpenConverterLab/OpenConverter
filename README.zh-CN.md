@@ -25,6 +25,16 @@ OpenConverter 是一个基于 **FFmpeg**源代码、**Qt**开源框架、**BMF�
 
 FFmpeg 开发教程可参考 [Learn FFmpeg the Hard Way](https://github.com/TSGU-OSC/Learn_FFmpeg_the_Hard_Way)
 
+## Windows x64 下载与安装
+
+请从 [GitHub Releases](https://github.com/OpenConverterLab/OpenConverter/releases) 选择一种安装方式。
+
+- 安装向导：运行 `OpenConverter_win64_Setup.exe`，按提示完成安装。
+- 集中部署：使用 Windows Installer 安装 `OpenConverter_win64.msi`。
+- 便携版：解压 `OpenConverter_win64.zip`，直接运行 `OpenConverter.exe`。
+
+EXE 和 MSI 安装包默认使用同一安装目录，请勿同时安装。如需切换安装方式，请先卸载已安装的版本。
+
 ## 🌟  功能详解
 
 运行 OpenConverter 后，您可以看到并使用以下功能：
