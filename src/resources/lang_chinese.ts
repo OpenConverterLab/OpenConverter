@@ -1463,6 +1463,51 @@ You can install it later by returning to this page.</source>
         <source>AI Processing</source>
         <translation>AI 处理</translation>
     </message>
+    <message>
+        <location filename="../builder/src/open_converter.cpp" line="111"/>
+        <source>Previous update failed</source>
+        <translation>上次更新失败</translation>
+    </message>
+    <message>
+        <location filename="../builder/src/open_converter.cpp" line="135"/>
+        <source>Settings</source>
+        <translation>设置</translation>
+    </message>
+    <message>
+        <location filename="../builder/src/open_converter.cpp" line="143"/>
+        <source>Enable Log File</source>
+        <translation>启用日志文件</translation>
+    </message>
+    <message>
+        <location filename="../builder/src/open_converter.cpp" line="146"/>
+        <source>Check for updates automatically on startup</source>
+        <translation>启动时自动检查更新</translation>
+    </message>
+    <message>
+        <location filename="../builder/src/open_converter.cpp" line="162"/>
+        <source>Reset All Settings</source>
+        <translation>重置所有设置</translation>
+    </message>
+    <message>
+        <location filename="../builder/src/open_converter.cpp" line="167"/>
+        <source>Reset Settings</source>
+        <translation>重置设置</translation>
+    </message>
+    <message>
+        <location filename="../builder/src/open_converter.cpp" line="168"/>
+        <source>Reset all settings to defaults? The application will restart.</source>
+        <translation>要将所有设置恢复为默认值吗？应用程序将重新启动。</translation>
+    </message>
+    <message>
+        <location filename="../builder/src/open_converter.cpp" line="187"/>
+        <source>Help</source>
+        <translation>帮助</translation>
+    </message>
+    <message>
+        <location filename="../builder/src/open_converter.cpp" line="189"/>
+        <source>Check for Updates...</source>
+        <translation>检查更新...</translation>
+    </message>
 </context>
 <context>
     <name>PythonInstallDialog</name>
@@ -1934,6 +1979,222 @@ Please check your internet connection and try again.</source>
         <location filename="../builder/src/transcode_page.cpp" line="400"/>
         <source>Transcode</source>
         <translation>转码</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateManager</name>
+    <message>
+        <location filename="../builder/src/update_manager.cpp" line="356"/>
+        <source>Open the disk image and drag OpenConverter to a writable Applications folder.</source>
+        <translation>请打开磁盘映像，将 OpenConverter 拖到可写的“应用程序”文件夹中。</translation>
+    </message>
+    <message>
+        <location filename="../builder/src/update_manager.cpp" line="372"/>
+        <source>Windows Installer ownership is uncertain. Run the MSI manually.</source>
+        <translation>无法确认当前副本是否由 Windows Installer 安装。请手动运行 MSI 安装包。</translation>
+    </message>
+    <message>
+        <location filename="../builder/src/update_manager.cpp" line="381"/>
+        <source>Use Linglong to install the downloaded layer.</source>
+        <translation>请使用玲珑安装已下载的分层包。</translation>
+    </message>
+    <message>
+        <location filename="../builder/src/update_manager.cpp" line="389"/>
+        <source>Extract the package manually into a dedicated, writable folder.</source>
+        <translation>请将安装包手动解压到单独的可写文件夹中。</translation>
+    </message>
+</context>
+<context>
+    <name>UpdateDialog</name>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="101"/>
+        <source>The update URL must use HTTPS.</source>
+        <translation>更新地址必须使用 HTTPS。</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="102"/>
+        <source>TLS support is unavailable. A secure connection is required.</source>
+        <translation>无法使用 TLS。更新需要安全连接。</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="103"/>
+        <source>The update request timed out.</source>
+        <translation>更新请求超时。</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="104"/>
+        <source>The network request failed.</source>
+        <translation>网络请求失败。</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="105"/>
+        <source>GitHub's request limit was reached. Try again later.</source>
+        <translation>已达到 GitHub 的请求次数上限。请稍后重试。</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="106"/>
+        <source>Unexpected HTTP status</source>
+        <translation>HTTP 状态异常</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="107"/>
+        <source>GitHub returned invalid release information.</source>
+        <translation>GitHub 返回的版本信息无效。</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="108"/>
+        <source>Cannot read or save the package. Check permissions and free space.</source>
+        <translation>无法读取或保存安装包。请检查文件权限和可用空间。</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="109"/>
+        <source>The download size is incorrect. Download the package again.</source>
+        <translation>下载的文件大小不符。请重新下载安装包。</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="110"/>
+        <source>SHA-256 verification failed. The download was deleted.</source>
+        <translation>SHA-256 校验失败。已删除下载的文件。</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="111"/>
+        <source>Cannot start the updater. Close other copies or install the package manually.</source>
+        <translation>无法启动更新程序。请关闭其他实例或手动安装更新。</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="118"/>
+        <source>Software Update</source>
+        <translation>软件更新</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="131"/>
+        <source>Check for a new version of OpenConverter</source>
+        <translation>检查 OpenConverter 是否有新版本</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="132"/>
+        <source>Checking for updates...</source>
+        <translation>正在检查更新...</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="133"/>
+        <source>A new version is available</source>
+        <translation>有新版本可用</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="134"/>
+        <source>OpenConverter is up to date</source>
+        <translation>OpenConverter 已是最新版本</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="135"/>
+        <source>Downloading update...</source>
+        <translation>正在下载更新...</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="136"/>
+        <source>Verifying SHA-256...</source>
+        <translation>正在进行 SHA-256 校验...</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="137"/>
+        <source>Download complete</source>
+        <translation>下载完成</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="138"/>
+        <source>Restarting OpenConverter...</source>
+        <translation>正在重新启动 OpenConverter...</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="140"/>
+        <source>Update failed</source>
+        <translation>更新失败</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="145"/>
+        <source>No compatible package is available. Visit the release page for other options.</source>
+        <translation>没有适用的安装包。请前往版本发布页面查看其他选项。</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="151"/>
+        <source>Current version %1</source>
+        <translation>当前版本 %1</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="152"/>
+        <source>Current version %1    Latest version %2</source>
+        <translation>当前版本 %1    最新版本 %2</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="162"/>
+        <source>Download &amp;&amp; Install</source>
+        <translation>下载并安装</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="162"/>
+        <source>Download Package</source>
+        <translation>下载安装包</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="164"/>
+        <source>Install &amp;&amp; Restart</source>
+        <translation>安装并重启</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="166"/>
+        <source>Cancel Download</source>
+        <translation>取消下载</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="168"/>
+        <source>Skip This Version</source>
+        <translation>跳过此版本</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="170"/>
+        <source>Open Release Page</source>
+        <translation>打开版本发布页面</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="172"/>
+        <source>Open Downloaded File</source>
+        <translation>打开已下载的文件</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="175"/>
+        <source>Check Again</source>
+        <translation>重新检查</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="177"/>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="187"/>
+        <source>%1 of %2 MiB</source>
+        <translation>已下载 %1 MiB，共 %2 MiB</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="188"/>
+        <source>%1 MiB downloaded</source>
+        <translation>已下载 %1 MiB</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="194"/>
+        <source>Cannot install update while a conversion or installation is in progress. Wait for it to finish.</source>
+        <translation>转换或安装正在进行，暂时无法安装更新。请等待任务完成。</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="199"/>
+        <source>Another instance of OpenConverter is currently running. Close it before installing.</source>
+        <translation>另一个 OpenConverter 实例正在运行。请先将其关闭，再安装更新。</translation>
+    </message>
+    <message>
+        <location filename="../component/src/update_dialog.cpp" line="208"/>
+        <source>Cancel the download and close this window?</source>
+        <translation>要取消下载并关闭此窗口吗？</translation>
     </message>
 </context>
 </TS>

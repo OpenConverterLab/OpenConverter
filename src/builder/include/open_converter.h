@@ -70,6 +70,8 @@ class RemuxPage;
 class TranscodePage;
 class SharedData;
 class BatchQueueDialog;
+class UpdateManager;
+class UpdateDialog;
 
 class OpenConverter : public QMainWindow, public ProcessObserver {
     Q_OBJECT
@@ -94,9 +96,17 @@ private slots:
     void OnQueueButtonClicked();
     void SlotLogToggled(bool checked);
     void SlotAbout();
+    void SlotCheckForUpdates();
 
 private:
+    void ShowUpdateDialog();
+
     Ui::OpenConverter *ui;
+    QMenu *helpMenu = nullptr;
+    QAction *prefAction = nullptr;
+    QAction *checkUpdateAction = nullptr;
+    UpdateManager *updateManager = nullptr;
+    UpdateDialog *updateDialog = nullptr;
     QTranslator m_translator;
     QString m_currLang;
     QString m_settingsPath;

@@ -19,6 +19,7 @@
 #define PYTHON_MANAGER_H
 
 #include <QObject>
+#include <atomic>
 #include <QString>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -39,6 +40,8 @@ class PythonManager : public QObject {
     Q_OBJECT
 
 public:
+    static bool HasActiveInstallations();
+
     enum class Status {
         NotInstalled,      // Python not found in app bundle
         Installing,        // Currently downloading/installing
@@ -154,6 +157,7 @@ private slots:
     void OnInstallProcessFinished(int exitCode, QProcess::ExitStatus exitStatus);
 
 private:
+    static std::atomic<int> activeInstallations;
     QString GetAppBundlePath();
     QString GetPythonFrameworkPath();
     QString GetRequirementsPath();

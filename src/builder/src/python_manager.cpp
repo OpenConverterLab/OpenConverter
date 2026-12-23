@@ -56,6 +56,12 @@ const QString PYTHON_ARCHIVE_SIZE_MB = "18";
 #endif
 #endif
 
+std::atomic<int> PythonManager::activeInstallations{0};
+
+bool PythonManager::HasActiveInstallations() {
+    return activeInstallations.load() > 0;
+}
+
 PythonManager::PythonManager(QObject *parent)
     : QObject(parent)
     , networkManager(new QNetworkAccessManager(this))
@@ -89,6 +95,10 @@ PythonManager::PythonManager(QObject *parent)
 }
 
 PythonManager::~PythonManager() {
+    if (status == Status::Installing) {
+        --activeInstallations;
+        status = Status::NotInstalled;
+    }
     if (currentDownload) {
         currentDownload->abort();
         currentDownload->deleteLater();
@@ -262,6 +272,10 @@ bool PythonManager::CheckSystemPython() {
 }
 
 void PythonManager::SetStatus(Status newStatus, const QString &message) {
+    if (status != Status::Installing && newStatus == Status::Installing)
+        ++activeInstallations;
+    else if (status == Status::Installing && newStatus != Status::Installing)
+        --activeInstallations;
     status = newStatus;
     statusMessage = message;
     emit StatusChanged(status);

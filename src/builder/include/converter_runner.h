@@ -21,6 +21,7 @@
 #include "../../common/include/process_observer.h"
 #include <QLabel>
 #include <QObject>
+#include <atomic>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QString>
@@ -58,6 +59,8 @@ class ConverterRunner : public QObject, public ProcessObserver {
     Q_OBJECT
 
 public:
+    static bool HasActiveConversions();
+
     /**
      * @brief Construct a ConverterRunner
      * @param progressBar Progress bar widget to show conversion progress
@@ -124,6 +127,7 @@ signals:
     void ConversionFinished(bool success);
 
 private:
+    static std::atomic<int> activeConversions;
     void ShowProgressUI();
     void HideProgressUI();
     void SetButtonRunning();
