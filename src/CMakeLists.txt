@@ -280,8 +280,19 @@ if(ENABLE_GUI)
     find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Gui Widgets Network)
     find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Widgets Network)
 
+    add_library(OpenConverterUpdate STATIC
+        builder/include/update_manager.h
+        builder/src/update_manager.cpp
+    )
+    target_include_directories(OpenConverterUpdate PUBLIC ${CMAKE_SOURCE_DIR}/builder/include)
+    target_link_libraries(OpenConverterUpdate PUBLIC
+        Qt${QT_VERSION_MAJOR}::Core
+        Qt${QT_VERSION_MAJOR}::Network
+    )
+
     # Add GUI-specific sources
     list(APPEND GUI_SOURCES
+        ${CMAKE_SOURCE_DIR}/component/src/update_dialog.cpp
         ${CMAKE_SOURCE_DIR}/builder/src/base_page.cpp
         ${CMAKE_SOURCE_DIR}/builder/src/converter_runner.cpp
         ${CMAKE_SOURCE_DIR}/builder/src/transcoder_helper.cpp
@@ -316,6 +327,7 @@ if(ENABLE_GUI)
 
     # Add GUI-specific headers
     list(APPEND GUI_HEADERS
+        ${CMAKE_SOURCE_DIR}/component/include/update_dialog.h
         ${CMAKE_SOURCE_DIR}/builder/include/base_page.h
         ${CMAKE_SOURCE_DIR}/builder/include/converter_runner.h
         ${CMAKE_SOURCE_DIR}/builder/include/transcoder_helper.h
@@ -400,6 +412,7 @@ if(ENABLE_GUI)
 
     target_link_libraries(OpenConverter PRIVATE
         OpenConverterCore
+        OpenConverterUpdate
         Qt${QT_VERSION_MAJOR}::Core
         Qt${QT_VERSION_MAJOR}::Gui
         Qt${QT_VERSION_MAJOR}::Widgets
@@ -517,6 +530,7 @@ endif()
 
 # Test dependencies
 if(ENABLE_TESTS)
+    enable_testing()
     # Use system GTest if available, otherwise use submodule
     find_package(GTest QUIET)
     if(NOT GTest_FOUND)

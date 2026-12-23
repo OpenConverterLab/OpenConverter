@@ -26,6 +26,12 @@
 #include <memory>
 #include <string>
 
+std::atomic<int> ConverterRunner::activeConversions{0};
+
+bool ConverterRunner::HasActiveConversions() {
+    return activeConversions.load() > 0;
+}
+
 ConverterRunner::ConverterRunner(QProgressBar *progressBar,
                                  QLabel *progressLabel,
                                  QPushButton *actionButton,
@@ -84,6 +90,16 @@ bool ConverterRunner::RunConversion(const QString &inputPath,
 
     // Run conversion in a separate thread
     QThread *thread = QThread::create([this, inputPath, outputPath, encodeParam, processParam, transcoderName]() {
+        struct ConversionGuard {
+            ConversionGuard() = default;
+            ConversionGuard(const ConversionGuard &) = delete;
+            ConversionGuard &operator=(const ConversionGuard &) = delete;
+            ConversionGuard(ConversionGuard &&) = delete;
+            ConversionGuard &operator=(ConversionGuard &&) = delete;
+            ~ConversionGuard() { --activeConversions; }
+        };
+        ConversionGuard guard;
+
         bool success = false;
         std::string errorDetail;
 
@@ -129,6 +145,7 @@ bool ConverterRunner::RunConversion(const QString &inputPath,
     }
 
     connect(thread, &QThread::finished, thread, &QThread::deleteLater);
+    ++activeConversions;
     thread->start();
 
     return true;

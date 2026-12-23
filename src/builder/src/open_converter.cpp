@@ -66,6 +66,13 @@
 #include "../include/shared_data.h"
 #include "../include/transcode_page.h"
 #include "../include/ai_processing_page.h"
+#include "batch_queue.h"
+#include "converter_runner.h"
+#include "update_dialog.h"
+#include "update_manager.h"
+#ifdef ENABLE_BMF
+#include "python_manager.h"
+#endif
 #include "ui_open_converter.h"
 
 OpenConverter::OpenConverter(QWidget *parent)
@@ -91,6 +98,21 @@ OpenConverter::OpenConverter(QWidget *parent)
     m_settingsPath = appDataDir + "/settings.ini";
     Logger::Instance().SetLogPath((appDataDir + "/openconverter.log").toStdString());
 
+    updateManager = new UpdateManager(m_settingsPath, this);
+    updateManager->AcquireInstanceLock();
+    connect(updateManager, &UpdateManager::UpdateAvailable, this, [this](bool manual) {
+        if (!manual)
+            ShowUpdateDialog();
+    });
+    connect(updateManager, &UpdateManager::InstallStarted, qApp, &QCoreApplication::quit);
+    QTimer::singleShot(0, this, [this] {
+        QString error = updateManager->ConsumePendingUpdateError();
+        if (!error.isEmpty())
+            QMessageBox::warning(this, tr("Previous update failed"), error);
+    });
+    if (updateManager->AutoCheckEnabled())
+        QTimer::singleShot(3000, this, [this] { updateManager->CheckForUpdates(false); });
+
     // ── Restore user settings ────────────────────────────────────────────
     QSettings settings(m_settingsPath, QSettings::IniFormat);
     bool wantLog = settings.value("logging/fileLoggingEnabled", false).toBool();
@@ -110,7 +132,7 @@ OpenConverter::OpenConverter(QWidget *parent)
     ui->action_about->setMenuRole(QAction::AboutRole);
 
     // Create Preferences action for macOS app menu
-    QAction *prefAction = new QAction(tr("Settings"), this);
+    prefAction = new QAction(tr("Settings"), this);
     prefAction->setMenuRole(QAction::PreferencesRole);
     connect(prefAction, &QAction::triggered, this, [this]() {
         QDialog *settingsDialog = new QDialog(this);
@@ -121,6 +143,10 @@ OpenConverter::OpenConverter(QWidget *parent)
         QCheckBox *logCheckBox = new QCheckBox(tr("Enable Log File"), settingsDialog);
         logCheckBox->setChecked(Logger::Instance().IsEnabled());
         layout->addWidget(logCheckBox);
+        auto autoCheck = new QCheckBox(tr("Check for updates automatically on startup"), settingsDialog);
+        autoCheck->setChecked(updateManager->AutoCheckEnabled());
+        layout->addWidget(autoCheck);
+        connect(autoCheck, &QCheckBox::toggled, updateManager, &UpdateManager::SetAutoCheckEnabled);
 
         connect(logCheckBox, &QCheckBox::toggled, this, [this, logCheckBox](bool checked) {
             ui->action_enableLog->setChecked(checked);
@@ -144,6 +170,7 @@ OpenConverter::OpenConverter(QWidget *parent)
             if (reply == QMessageBox::Yes) {
                 QSettings settings(m_settingsPath, QSettings::IniFormat);
                 settings.clear();
+                updateManager->ReloadSettings();
                 Logger::Instance().SetEnabled(false);
                 {
                     QSignalBlocker blocker(ui->action_enableLog);
@@ -158,7 +185,10 @@ OpenConverter::OpenConverter(QWidget *parent)
     });
     // Add actions to a menu so macOS can move them to the app menu via roles.
     // On Windows/Linux this menu stays visible as "Help" (placed before Language).
-    QMenu *helpMenu = new QMenu(tr("Help"), this);
+    helpMenu = new QMenu(tr("Help"), this);
+    checkUpdateAction = helpMenu->addAction(tr("Check for Updates..."));
+    checkUpdateAction->setMenuRole(QAction::NoRole);
+    connect(checkUpdateAction, &QAction::triggered, this, &OpenConverter::SlotCheckForUpdates);
     helpMenu->addAction(prefAction);
     helpMenu->addAction(ui->action_about);
     menuBar()->insertMenu(ui->menuLanguage->menuAction(), helpMenu);
@@ -376,6 +406,11 @@ void OpenConverter::LoadLanguage(const QString &rLanguage) {
 void OpenConverter::changeEvent(QEvent *event) {
     if (event->type() == QEvent::LanguageChange) {
         ui->retranslateUi(this);
+        if (helpMenu) {
+            helpMenu->setTitle(tr("Help"));
+            prefAction->setText(tr("Settings"));
+            checkUpdateAction->setText(tr("Check for Updates..."));
+        }
 
         // Update navigation labels and buttons
         if (labelCommonSection) {
@@ -557,7 +592,33 @@ void OpenConverter::OnNavigationButtonClicked(int pageIndex) {
     SwitchToPage(pageIndex);
 }
 
+void OpenConverter::ShowUpdateDialog() {
+    if (!updateDialog) {
+        updateDialog = new UpdateDialog(updateManager, [] {
+#ifdef ENABLE_BMF
+            if (PythonManager::HasActiveInstallations())
+                return true;
+#endif
+            return ConverterRunner::HasActiveConversions() || BatchQueue::Instance()->IsProcessing();
+        }, this);
+    }
+    updateDialog->showNormal();
+    updateDialog->raise();
+    updateDialog->activateWindow();
+}
+
+void OpenConverter::SlotCheckForUpdates() {
+    updateManager->CheckForUpdates(true);
+    ShowUpdateDialog();
+}
+
 OpenConverter::~OpenConverter() {
+    delete updateDialog;
+    updateManager->CancelCheck();
+    updateManager->CancelDownload();
+    updateManager->ReleaseInstanceLock();
+    delete updateManager;
+
     // Save last browsed directory
     QSettings settings(m_settingsPath, QSettings::IniFormat);
     QString lastDir = sharedData->GetLastDirectory();
